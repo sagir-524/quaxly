@@ -1,17 +1,22 @@
-/**
- * This is not a production server yet!
- * This is only a minimal backend to get started.
- */
-
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
+import { AppConfigService } from './config';
+import { OPENAPI_DOCS_PATH, setupOpenApi } from './openapi';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const config = app.get(AppConfigService);
+
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
-  const port = process.env.PORT || 3000;
+  app.enableShutdownHooks();
+
+  if (config.get('OPENAPI_ENABLED')) {
+    setupOpenApi(app);
+  }
+
+  const port = config.get('PORT');
   await app.listen(port);
   // Set when Nx waits for this server to be ready
   if (process.env.NX_READY_SIGNAL_SOCKET) {
@@ -28,6 +33,9 @@ async function bootstrap() {
   Logger.log(
     `🚀 Application is running on: http://localhost:${port}/${globalPrefix}`,
   );
+  if (config.get('OPENAPI_ENABLED')) {
+    Logger.log(`📚 API docs: http://localhost:${port}/${OPENAPI_DOCS_PATH}`);
+  }
 }
 
 bootstrap();

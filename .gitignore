@@ -49,3 +49,8 @@ Thumbs.db
 .angular
 
 __screenshots__/
+
+# environment files
+.env
+.env.*
+!.env.example

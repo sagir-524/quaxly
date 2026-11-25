@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+dist
+tmp
+coverage
+.git
+.github
+.nx
+.angular
+.vscode
+.idea
+.claude
+**/.env
+**/.env.*
+!**/.env.example

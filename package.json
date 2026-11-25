@@ -8,7 +8,11 @@
     "start": "nx run-many -t serve -p client server",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
-    "lint": "nx run-many -t lint"
+    "lint": "nx run-many -t lint",
+    "db:generate": "nx run server:db-generate",
+    "db:migrate": "nx run server:db-migrate",
+    "db:studio": "nx run server:db-studio",
+    "docker:db": "docker compose up -d postgres"
   },
   "private": true,
   "devDependencies": {
@@ -37,8 +41,10 @@
     "@types/express": "^4.17.21",
     "@types/jest": "~30.0.0",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "@typescript-eslint/utils": "^8.58.0",
     "angular-eslint": "^22.5.0",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.8.0",
     "eslint-config-prettier": "^10.0.0",
     "jest": "~30.3.0",
@@ -69,10 +75,17 @@
     "@angular/router": "~22.2.0",
     "@angular/ssr": "~22.2.0",
     "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/swagger": "^11.4.8",
+    "@scalar/nestjs-api-reference": "^1.2.42",
+    "drizzle-orm": "^0.45.4",
     "express": "^4.21.2",
+    "nestjs-zod": "^5.6.0",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.0",
-    "rxjs": "~7.8.0"
+    "rxjs": "~7.8.0",
+    "zod": "^4.6.7"
   }
 }
