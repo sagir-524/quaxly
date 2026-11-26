@@ -4,11 +4,15 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/client/src",
-  "tags": [],
+  "tags": [
+    "scope:client"
+  ],
   "targets": {
     "build": {
       "executor": "@angular/build:application",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{options.outputPath}"
+      ],
       "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/client",
@@ -20,14 +24,18 @@
             "input": "apps/client/public"
           }
         ],
-        "styles": ["apps/client/src/styles.css"],
+        "styles": [
+          "apps/client/src/styles.css"
+        ],
         "server": "apps/client/src/main.server.ts",
         "ssr": {
           "entry": "apps/client/src/server.ts"
         },
         "outputMode": "server",
         "security": {
-          "allowedHosts": ["localhost"]
+          "allowedHosts": [
+            "localhost"
+          ]
         }
       },
       "configurations": {
@@ -68,7 +76,9 @@
           "buildTarget": "client:build:development"
         }
       },
-      "dependsOn": ["server:serve"],
+      "dependsOn": [
+        "server:serve"
+      ],
       "options": {
         "proxyConfig": "apps/client/proxy.conf.json"
       }
@@ -84,7 +94,9 @@
       "readyWhen": {
         "signal": true
       },
-      "dependsOn": ["build"],
+      "dependsOn": [
+        "build"
+      ],
       "executor": "@nx/web:file-server",
       "options": {
         "buildTarget": "client:build",

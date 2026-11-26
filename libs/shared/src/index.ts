@@ -1,0 +1,7 @@
+// @quaxly/shared — the API contract shared by the server and the client.
+// Zod schemas (runtime validation) + their inferred TypeScript types.
+// Must stay platform-neutral: no Node, Angular or NestJS imports here.
+export * from './lib/common/common.schemas';
+export * from './lib/auth/auth.schemas';
+export * from './lib/invitations/invitations.schemas';
+export * from './lib/health/health.schemas';

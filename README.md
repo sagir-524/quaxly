@@ -4,18 +4,21 @@ Quaxly is an inventory and order management application. It is meant to help a b
 
 It's an internal tool: there is no public sign-up, and users join by email invitation.
 
-The project is an [Nx](https://nx.dev) monorepo containing an Angular frontend and a NestJS backend.
+The project is an [Nx](https://nx.dev) monorepo containing an Angular frontend, a NestJS backend, and a shared library holding the API contract.
 
 > **Status:** early development. Done so far: the workspace, the server foundation (config, validation, API docs, database, Redis, Docker), authentication (login, refresh, logout) and invitations. Domain features and the client UI are not built yet.
 
-## Apps
+## Projects
 
-| App                          | What it is                                  | Docs                                       |
-| ---------------------------- | ------------------------------------------- | ------------------------------------------ |
-| [`apps/server`](apps/server) | NestJS API under `/api` (PostgreSQL, Redis) | **[Server README](apps/server/README.md)** |
-| [`apps/client`](apps/client) | Angular web app with SSR                    | **[Client README](apps/client/README.md)** |
+| Project                      | Import / tag                     | What it is                                            | Docs                                       |
+| ---------------------------- | -------------------------------- | ----------------------------------------------------- | ------------------------------------------ |
+| [`apps/server`](apps/server) | `scope:server`                   | NestJS API under `/api` (PostgreSQL, Redis)           | **[Server README](apps/server/README.md)** |
+| [`apps/client`](apps/client) | `scope:client`                   | Angular web app with SSR                              | **[Client README](apps/client/README.md)** |
+| [`libs/shared`](libs/shared) | `@quaxly/shared`, `scope:shared` | API contract: Zod schemas and types used by both apps | **[Shared README](libs/shared/README.md)** |
 
-Each app's README covers its setup, configuration, architecture and conventions in detail. This file covers the workspace as a whole.
+Each README covers its project's setup, architecture and conventions in detail. This file covers the workspace as a whole.
+
+Dependencies only go **app → `@quaxly/shared`**. The apps never import each other, and the shared library imports nothing else in the workspace. Lint (`@nx/enforce-module-boundaries`) enforces this using the tags above.
 
 ## Tech stack
 
@@ -31,7 +34,7 @@ Each app's README covers its setup, configuration, architecture and conventions 
 | API docs         | OpenAPI (@nestjs/swagger) + Scalar                             |
 | Logging          | pino (nestjs-pino), structured logs with request IDs           |
 | Containers       | Docker, Docker Compose                                         |
-| Testing          | Vitest (client), Jest (server)                                 |
+| Testing          | Vitest (client), Jest (server, shared)                         |
 | Language         | TypeScript                                                     |
 
 ## Repository structure
@@ -41,7 +44,8 @@ quaxly/
 ├── apps/
 │   ├── client/            # Angular app with SSR          → apps/client/README.md
 │   └── server/            # NestJS API                    → apps/server/README.md
-├── libs/                  # shared libraries (planned)
+├── libs/
+│   └── shared/            # @quaxly/shared: API contract   → libs/shared/README.md
 ├── .claude/rules/         # coding conventions for AI assistants (DB, server structure)
 ├── docker-compose.yml     # Postgres, Redis, Mailpit (+ full stack with --profile app)
 ├── nx.json                # Nx workspace configuration
@@ -49,7 +53,7 @@ quaxly/
 └── package.json           # all dependencies + workspace scripts
 ```
 
-`libs/` will hold code both apps need, such as domain types and Zod schemas, so the API contract is defined once and used on both sides.
+Code both apps need goes in `libs/`. For now that's `@quaxly/shared`, so the API contract is defined once and used on both sides.
 
 ## Quick start
 
@@ -84,8 +88,8 @@ Log in with `SEED_SUPERADMIN_EMAIL` (default `admin@quaxly.local`) and `SEED_SUP
 | `npm run start:server` | API only                                 |
 | `npm run start:client` | Client (also starts the API)             |
 | `npm run build`        | Build both apps into `dist/apps/`        |
-| `npm test`             | Unit tests for both apps                 |
-| `npm run lint`         | Lint both apps                           |
+| `npm test`             | Unit tests for all projects              |
+| `npm run lint`         | Lint all projects (incl. boundaries)     |
 | `npm run docker:dev`   | Start Postgres, Redis and Mailpit        |
 | `npm run db:generate`  | Generate a migration from schema changes |
 | `npm run db:migrate`   | Apply migrations                         |

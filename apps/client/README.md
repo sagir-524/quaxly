@@ -45,6 +45,20 @@ apps/client/
         └── app.routes.server.ts   # per-route render mode (prerender / server / client)
 ```
 
+## Shared types: `@quaxly/shared`
+
+Request and response types, and the Zod schemas behind them, come from the shared library, so the client always matches what the server validates:
+
+```ts
+import type { User, LoginRequest, Invitation } from '@quaxly/shared';
+
+this.http.post<User>('/api/auth/login', body satisfies LoginRequest);
+```
+
+- Prefer **`import type`**, which costs nothing in the bundle.
+- Importing a schema at runtime (for example `acceptInvitationRequestSchema.safeParse(form)`, to validate a form with exactly the server's rules) adds Zod to the bundle, about +77 kB gzipped. Do that only in lazy-loaded routes. Details are in the [shared README](../../libs/shared/README.md#bundle-size-prefer-import-type-in-the-client).
+- Constants like `PASSWORD_MIN_LENGTH` are tiny and fine to import anywhere.
+
 ## Talking to the API
 
 **Always call the API with relative URLs under `/api`**, for example `this.http.post('/api/auth/login', body)`. `HttpClient` isn't provided yet; add `provideHttpClient(withFetch(), withInterceptors([...]))` to `app.config.ts` when you build the first screen.
@@ -75,7 +89,7 @@ Full details are in the [server README](../server/README.md#authentication).
 
 1. Read `token` from the query string, then call `POST /api/invitations/verify` with `{ token }`. A 200 returns `{ email, name, invitedBy, expiresAt }` to show on the page; a 404 means the link is invalid, used or expired.
 2. Ask for a name and a password of at least 12 characters, with a confirmation field.
-3. Submit `POST /api/invitations/accept` with `{ token, name, password }`. On 200 the user is logged in (cookies are set), so redirect into the app. A 404 means the invitation is no longer valid; a 409 means the account already exists.
+3. Submit `POST /api/invitations/accept` with `{ token, name, password }` (the `AcceptInvitationRequest` type; validate with `acceptInvitationRequestSchema`). On 200 the user is logged in (cookies are set), so redirect into the app. A 404 means the invitation is no longer valid; a 409 means the account already exists.
 
 Mark this route to render on the client, not prerendered, in `app.routes.server.ts`: it depends on the query string and calls the API.
 

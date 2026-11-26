@@ -2,7 +2,7 @@ import { ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
-import { loginSchema } from '../auth.dto';
+import { loginRequestSchema } from '@quaxly/shared';
 import { LOCAL_STRATEGY } from '../auth.types';
 
 /**
@@ -14,7 +14,7 @@ import { LOCAL_STRATEGY } from '../auth.types';
 export class LocalAuthGuard extends AuthGuard(LOCAL_STRATEGY) {
   override async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<Request>();
-    const parsed = loginSchema.safeParse(req.body);
+    const parsed = loginRequestSchema.safeParse(req.body);
     if (!parsed.success) throw new ZodValidationException(parsed.error);
     req.body = parsed.data;
     return (await super.canActivate(ctx)) as boolean;

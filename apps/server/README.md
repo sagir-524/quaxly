@@ -158,6 +158,7 @@ Prefix Nx commands with `npx`, for example `npx nx test server`.
 ```
 apps/server/
 ├── drizzle/                  # generated SQL migrations (committed)
+│                             # (API request/response schemas live in libs/shared → @quaxly/shared)
 ├── drizzle.config.ts         # drizzle-kit config
 ├── Dockerfile
 └── src/
@@ -308,16 +309,23 @@ Commit the generated files under `drizzle/`, and never edit a migration that has
 
 ## Validation and API docs
 
-Request and response shapes are Zod schemas wrapped with `nestjs-zod`'s `createZodDto`. The global `ZodValidationPipe` validates requests and returns 400 with details. `@ZodResponse({ type: Dto })` validates and strips responses, and documents them in OpenAPI.
+Request and response shapes are Zod schemas. They're defined in the shared library [`@quaxly/shared`](../../libs/shared/README.md), the API contract the client uses too. In the server they're wrapped with `nestjs-zod`'s `createZodDto`. The global `ZodValidationPipe` validates requests and returns 400 with details. `@ZodResponse({ type: Dto })` validates and strips responses, and documents them in OpenAPI.
 
 ```ts
-const createProductSchema = z.object({ name: z.string().min(1), sku: z.string() }).meta({ id: 'CreateProduct' });
-export class CreateProductDto extends createZodDto(createProductSchema) {}
+// libs/shared/src/lib/products/products.schemas.ts — the contract
+export const createProductRequestSchema = z.object({ name: z.string().min(1), sku: z.string() }).meta({ id: 'CreateProductRequest' });
+export type CreateProductRequest = z.input<typeof createProductRequestSchema>;
 
+// apps/server/src/features/products/products.dto.ts — Nest wrapper
+export class CreateProductDto extends createZodDto(createProductRequestSchema) {}
+
+// controller
 @Post()
 @ZodResponse({ status: 201, type: ProductDto })
 create(@Body() body: CreateProductDto) { ... }
 ```
+
+Anything that crosses the wire goes in `@quaxly/shared`. Server-only shapes, such as database rows or internal job data, stay in the server.
 
 The OpenAPI document is generated from these schemas and shown with Scalar at `/api/docs`. A response that doesn't match its schema is logged as a server bug and returns 500.
 

@@ -3,7 +3,9 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/server/src",
   "projectType": "application",
-  "tags": [],
+  "tags": [
+    "scope:server"
+  ],
   "targets": {
     "prune-lockfile": {
       "dependsOn": [

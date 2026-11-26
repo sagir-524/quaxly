@@ -12,10 +12,11 @@ import { invitations, User, users } from '../../core/database/schema';
 import { MailService } from '../../core/mail';
 import { InvitationMail } from './invitation.mail';
 import type {
-  InvitationDto,
-  InvitationPreviewDto,
+  Invitation,
+  InvitationPreview,
   InvitationStatus,
-} from './invitations.dto';
+  UserRef,
+} from '@quaxly/shared';
 import {
   generateInvitationToken,
   hashInvitationToken,
@@ -38,7 +39,7 @@ export class InvitationsService {
     inviterId: string,
     input: { email: string; name?: string },
     reqId?: string,
-  ): Promise<InvitationDto> {
+  ): Promise<Invitation> {
     const email = input.email.toLowerCase();
 
     const existingUser = await this.db.query.users.findFirst({
@@ -107,26 +108,26 @@ export class InvitationsService {
     return invitation;
   }
 
-  async list(status?: InvitationStatus): Promise<InvitationDto[]> {
+  async list(status?: InvitationStatus): Promise<Invitation[]> {
     const rows = await this.db.query.invitations.findMany({
       where: status ? statusFilter(status) : undefined,
       orderBy: desc(invitations.createdAt),
       with: { invitedBy: userRef, acceptedBy: userRef, revokedBy: userRef },
     });
-    return rows.map(toInvitationDto);
+    return rows.map(toInvitation);
   }
 
-  async getById(id: string): Promise<InvitationDto> {
+  async getById(id: string): Promise<Invitation> {
     const row = await this.db.query.invitations.findFirst({
       where: eq(invitations.id, id),
       with: { invitedBy: userRef, acceptedBy: userRef, revokedBy: userRef },
     });
     if (!row) throw new NotFoundException('Invitation not found');
-    return toInvitationDto(row);
+    return toInvitation(row);
   }
 
   /** For the accept page: shows who the invitation is for, without consuming it. */
-  async preview(token: string): Promise<InvitationPreviewDto> {
+  async preview(token: string): Promise<InvitationPreview> {
     const row = await this.db.query.invitations.findFirst({
       where: and(
         eq(invitations.tokenHash, hashInvitationToken(token)),
@@ -248,9 +249,7 @@ function statusOf(row: {
   return row.expiresAt <= new Date() ? 'expired' : 'pending';
 }
 
-type UserRef = { id: string; name: string; email: string };
-
-function toInvitationDto(row: {
+function toInvitation(row: {
   id: string;
   email: string;
   name: string | null;
@@ -261,7 +260,7 @@ function toInvitationDto(row: {
   invitedBy: UserRef;
   acceptedBy: UserRef | null;
   revokedBy: UserRef | null;
-}): InvitationDto {
+}): Invitation {
   return {
     id: row.id,
     email: row.email,
