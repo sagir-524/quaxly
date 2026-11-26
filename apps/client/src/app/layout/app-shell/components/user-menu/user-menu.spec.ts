@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { User } from '@quaxly/shared';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { initialsOf, UserMenu } from './user-menu';
 
 describe('initialsOf', () => {

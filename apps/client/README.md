@@ -40,14 +40,14 @@ apps/client/
         ├── app.config.ts          # providers (router with input binding, hydration, spartan, theme)
         ├── app.routes.ts          # client routes (both layouts lazy-loaded)
         ├── app.routes.server.ts   # render mode: everything renders on the client
-        ├── core/                  # app-wide services
-        │   ├── auth/              # AuthService (STUB)
-        │   ├── notifications/     # NotificationService (STUB)
-        │   └── theme/             # ThemeService + ThemeToggle
+        ├── core/
+        │   ├── services/          # AuthService (STUB), NotificationService (STUB), ThemeService
+        │   └── utils/             # safeReturnUrl
         ├── layout/
         │   ├── auth-layout/       # centred logo + page card + footer
-        │   └── app-shell/         # sidebar, header, breadcrumbs, bell, user menu
-        ├── shared/logo/           # <app-logo variant="full|mark">
+        │   └── app-shell/         # the shell itself
+        │       └── components/    # app-header, app-sidebar, breadcrumbs, notification-bell, user-menu
+        ├── shared/components/     # logo (<app-logo variant="full|mark">), theme-toggle
         └── features/
             ├── auth/              # login, forgot-password (placeholder), accept-invite
             └── dashboard/         # placeholder landing page
@@ -62,7 +62,7 @@ There are two layouts, both lazy-loaded so a page only downloads the one it uses
 - **AuthLayout** (`/login`, `/forgot-password`, `/accept-invite`) centres the logo, the page and a small copyright footer. Each page renders its own `hlmCard`, so it sets its own title and actions.
 - **AppShell** (everything else, e.g. `/dashboard`) has a collapsible sidebar and a sticky header. The hamburger collapses the sidebar to an icon rail on desktop and opens it as a sheet on mobile; the state is remembered in the `sidebar_state` cookie. The header holds the breadcrumb, theme toggle, notification bell and user menu. There's no footer.
 
-To add a page to the shell, add a child route under `AppShell` in `app.routes.ts` with `title` and `data: { breadcrumb: 'Label' }`. If it's a top-level page, also add it to `NAV_ITEMS` in `layout/app-shell/app-sidebar.ts` and register its icon there.
+To add a page to the shell, add a child route under `AppShell` in `app.routes.ts` with `title` and `data: { breadcrumb: 'Label' }`. If it's a top-level page, also add it to `NAV_ITEMS` in `layout/app-shell/components/app-sidebar/app-sidebar.ts` and register its icon there.
 
 Forms use **Signal Forms** (`@angular/forms/signals`) with spartan's `hlmField`. Errors show after a field is touched or the form is submitted. Query params such as `?token=` and `?returnUrl=` arrive as component inputs (`withComponentInputBinding`).
 

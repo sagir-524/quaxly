@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
-import { Logo } from '../../shared/logo/logo';
+import { Logo } from '../../shared/components/logo/logo';
 
 /**
  * Layout for signed-out pages (login, forgot password, accept invite):

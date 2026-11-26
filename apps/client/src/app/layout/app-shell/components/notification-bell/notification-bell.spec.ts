@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NotificationService } from '../../core/notifications/notification.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { NotificationBell } from './notification-bell';
 
 describe('NotificationBell', () => {

@@ -15,8 +15,8 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
-import { AuthService } from '../../../core/auth/auth.service';
-import { safeReturnUrl } from '../safe-return-url';
+import { AuthService } from '../../../core/services/auth.service';
+import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
 interface LoginModel {
   email: string;

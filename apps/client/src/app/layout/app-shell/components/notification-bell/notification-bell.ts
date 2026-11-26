@@ -3,7 +3,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBell } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { NotificationService } from '../../core/notifications/notification.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 
 /** Bell button with an unread count badge. The badge is hidden at zero. */
 @Component({

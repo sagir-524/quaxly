@@ -4,10 +4,10 @@ import { lucideMenu } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSeparatorImports } from '@spartan-ng/helm/separator';
 import { HlmSidebarService } from '@spartan-ng/helm/sidebar';
-import { ThemeToggle } from '../../core/theme/theme-toggle';
-import { Breadcrumbs } from './breadcrumbs';
-import { NotificationBell } from './notification-bell';
-import { UserMenu } from './user-menu';
+import { ThemeToggle } from '../../../../shared/components/theme-toggle/theme-toggle';
+import { Breadcrumbs } from '../breadcrumbs/breadcrumbs';
+import { NotificationBell } from '../notification-bell/notification-bell';
+import { UserMenu } from '../user-menu/user-menu';
 
 /** Top bar of the app shell: sidebar toggle and breadcrumb on the left, actions on the right. */
 @Component({

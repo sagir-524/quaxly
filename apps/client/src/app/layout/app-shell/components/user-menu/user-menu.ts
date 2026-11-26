@@ -4,7 +4,7 @@ import { lucideLogOut } from '@ng-icons/lucide';
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService } from '../../../../core/services/auth.service';
 
 /** Avatar button opening the account menu: who is signed in, and log out. */
 @Component({

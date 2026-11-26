@@ -7,7 +7,7 @@ import {
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { appRoutes } from './app.routes';
-import { ThemeService } from './core/theme/theme.service';
+import { ThemeService } from './core/services/theme.service';
 import {
   provideClientHydration,
   withEventReplay,

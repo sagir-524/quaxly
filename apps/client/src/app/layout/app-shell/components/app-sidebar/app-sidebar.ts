@@ -3,7 +3,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideLayoutDashboard } from '@ng-icons/lucide';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
-import { Logo } from '../../shared/logo/logo';
+import { Logo } from '../../../../shared/components/logo/logo';
 
 interface NavItem {
   readonly label: string;
