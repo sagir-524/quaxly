@@ -1,0 +1,69 @@
+<form hlmCard [formRoot]="loginForm">
+  <div hlmCardHeader>
+    <h1 hlmCardTitle>Sign in</h1>
+    <p hlmCardDescription>Enter your email and password to continue.</p>
+  </div>
+
+  <div hlmCardContent class="flex flex-col gap-4">
+    @if (error(); as message) {
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" />
+      <p hlmAlertDescription>{{ message }}</p>
+    </div>
+    }
+
+    <div hlmFieldGroup>
+      <div hlmField>
+        <label hlmFieldLabel for="login-email">Email</label>
+        <input
+          hlmInput
+          id="login-email"
+          type="email"
+          autocomplete="email"
+          [formField]="loginForm.email"
+        />
+        <hlm-field-error validator="required"
+          >Enter your email.</hlm-field-error
+        >
+        <hlm-field-error validator="email">
+          Enter a valid email address.
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <div class="flex items-center justify-between gap-2">
+          <label hlmFieldLabel for="login-password">Password</label>
+          <a
+            routerLink="/forgot-password"
+            class="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+          >
+            Forgot password?
+          </a>
+        </div>
+        <input
+          hlmInput
+          id="login-password"
+          type="password"
+          autocomplete="current-password"
+          [formField]="loginForm.password"
+        />
+        <hlm-field-error validator="required"
+          >Enter your password.</hlm-field-error
+        >
+      </div>
+    </div>
+  </div>
+
+  <div hlmCardFooter>
+    <button
+      hlmBtn
+      type="submit"
+      class="w-full"
+      [disabled]="loginForm().submitting()"
+    >
+      @if (loginForm().submitting()) {
+      <hlm-spinner aria-label="Signing in" />
+      } Sign in
+    </button>
+  </div>
+</form>

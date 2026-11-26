@@ -22,38 +22,8 @@ const THEME_OPTIONS: readonly ThemeOption[] = [
   selector: 'app-theme-toggle',
   imports: [HlmButtonImports, HlmDropdownMenuImports, NgIcon],
   providers: [provideIcons({ lucideSun, lucideMoon, lucideMonitor })],
-  template: `
-    <button
-      hlmBtn
-      variant="ghost"
-      size="icon"
-      align="end"
-      [hlmDropdownMenuTrigger]="menu"
-      [attr.aria-label]="'Color mode: ' + currentLabel()"
-    >
-      <ng-icon [name]="triggerIcon()" />
-    </button>
-
-    <ng-template #menu>
-      <hlm-dropdown-menu class="w-36">
-        <hlm-dropdown-menu-group>
-          <hlm-dropdown-menu-label>Color mode</hlm-dropdown-menu-label>
-          @let mode = theme.mode();
-          @for (option of options; track option.mode) {
-            <button
-              hlmDropdownMenuRadio
-              [checked]="mode === option.mode"
-              (triggered)="theme.setMode(option.mode)"
-            >
-              <ng-icon [name]="option.icon" />
-              {{ option.label }}
-              <hlm-dropdown-menu-radio-indicator />
-            </button>
-          }
-        </hlm-dropdown-menu-group>
-      </hlm-dropdown-menu>
-    </ng-template>
-  `,
+  templateUrl: './theme-toggle.html',
+  styleUrl: './theme-toggle.css',
 })
 export class ThemeToggle {
   protected readonly theme = inject(ThemeService);

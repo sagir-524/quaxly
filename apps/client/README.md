@@ -2,7 +2,7 @@
 
 The Angular frontend of Quaxly, with server-side rendering (SSR) and hydration.
 
-> **Status:** scaffolding. The app shell, SSR and the dev proxy to the API are set up; there are no screens yet. Login and the invitation accept page are the next pieces to build (see [What the API expects from the client](#what-the-api-expects-from-the-client)).
+> **Status:** UI only. Both layouts and the login, forgot-password and accept-invite pages exist, but **auth is stubbed**: nothing calls the API yet. `AuthService` signs in a mock user, and `NotificationService` returns a fixed unread count. Wiring them up is the next step (see [What the API expects from the client](#what-the-api-expects-from-the-client)).
 
 ## Quick start
 
@@ -33,17 +33,40 @@ apps/client/
 ├── proxy.conf.json        # dev proxy: /api → http://localhost:3000
 ├── public/                # static assets copied as-is
 └── src/
-    ├── main.ts            # browser entry
-    ├── main.server.ts     # SSR entry
-    ├── server.ts          # Express server that renders the app (production SSR)
-    ├── styles.css
+    ├── main.ts / main.server.ts / server.ts   # browser entry, SSR entry, Express SSR server
+    ├── styles.css                             # Tailwind + theme tokens
     └── app/
-        ├── app.ts / app.html / app.css
-        ├── app.config.ts          # providers (router, hydration)
-        ├── app.config.server.ts   # extra providers for SSR
-        ├── app.routes.ts          # client routes
-        └── app.routes.server.ts   # per-route render mode (prerender / server / client)
+        ├── app.ts                 # root component: just <router-outlet />
+        ├── app.config.ts          # providers (router with input binding, hydration, spartan, theme)
+        ├── app.routes.ts          # client routes (both layouts lazy-loaded)
+        ├── app.routes.server.ts   # render mode: everything renders on the client
+        ├── core/                  # app-wide services
+        │   ├── auth/              # AuthService (STUB)
+        │   ├── notifications/     # NotificationService (STUB)
+        │   └── theme/             # ThemeService + ThemeToggle
+        ├── layout/
+        │   ├── auth-layout/       # centred logo + page card + footer
+        │   └── app-shell/         # sidebar, header, breadcrumbs, bell, user menu
+        ├── shared/logo/           # <app-logo variant="full|mark">
+        └── features/
+            ├── auth/              # login, forgot-password (placeholder), accept-invite
+            └── dashboard/         # placeholder landing page
 ```
+
+UI components come from the spartan Helm library in [`libs/ui`](../../libs/ui), imported as `@spartan-ng/helm/<component>`. Add more with `npx nx g @spartan-ng/cli:ui --name=<component>`.
+
+## Layouts and routing
+
+There are two layouts, both lazy-loaded so a page only downloads the one it uses:
+
+- **AuthLayout** (`/login`, `/forgot-password`, `/accept-invite`) centres the logo, the page and a small copyright footer. Each page renders its own `hlmCard`, so it sets its own title and actions.
+- **AppShell** (everything else, e.g. `/dashboard`) has a collapsible sidebar and a sticky header. The hamburger collapses the sidebar to an icon rail on desktop and opens it as a sheet on mobile; the state is remembered in the `sidebar_state` cookie. The header holds the breadcrumb, theme toggle, notification bell and user menu. There's no footer.
+
+To add a page to the shell, add a child route under `AppShell` in `app.routes.ts` with `title` and `data: { breadcrumb: 'Label' }`. If it's a top-level page, also add it to `NAV_ITEMS` in `layout/app-shell/app-sidebar.ts` and register its icon there.
+
+Forms use **Signal Forms** (`@angular/forms/signals`) with spartan's `hlmField`. Errors show after a field is touched or the form is submitted. Query params such as `?token=` and `?returnUrl=` arrive as component inputs (`withComponentInputBinding`).
+
+**No guards yet.** Once the API is wired up, add a `guestGuard` to the auth routes (except accept-invite, which must work even when someone is signed in) and an `authGuard` to the shell. Look for `TODO(api)` comments to find every place that needs the API.
 
 ## Shared types: `@quaxly/shared`
 
@@ -57,11 +80,11 @@ this.http.post<User>('/api/auth/login', body satisfies LoginRequest);
 
 - Prefer **`import type`**, which costs nothing in the bundle.
 - Importing a schema at runtime (for example `acceptInvitationRequestSchema.safeParse(form)`, to validate a form with exactly the server's rules) adds Zod to the bundle, about +77 kB gzipped. Do that only in lazy-loaded routes. Details are in the [shared README](../../libs/shared/README.md#bundle-size-prefer-import-type-in-the-client).
-- Constants like `PASSWORD_MIN_LENGTH` are tiny and fine to import anywhere.
+- Import constants like `PASSWORD_MIN_LENGTH` from **`@quaxly/shared/constants`**, not `@quaxly/shared`. A value import from the main entry pulls in all of Zod (about +430 kB raw, even for one number), because the schema files run code when they load.
 
 ## Talking to the API
 
-**Always call the API with relative URLs under `/api`**, for example `this.http.post('/api/auth/login', body)`. `HttpClient` isn't provided yet; add `provideHttpClient(withFetch(), withInterceptors([...]))` to `app.config.ts` when you build the first screen.
+**Always call the API with relative URLs under `/api`**, for example `this.http.post('/api/auth/login', body)`. `HttpClient` isn't provided yet; add `provideHttpClient(withFetch(), withInterceptors([...]))` to `app.config.ts` when you replace the auth stubs.
 
 - **Development:** the Angular dev server forwards `/api/*` to `http://localhost:3000` (see [`proxy.conf.json`](proxy.conf.json)).
 - **Production:** put a reverse proxy in front that routes `/api` to the API and everything else to the SSR server, all on the **same site**.
@@ -91,11 +114,11 @@ Full details are in the [server README](../server/README.md#authentication).
 2. Ask for a name and a password of at least 12 characters, with a confirmation field.
 3. Submit `POST /api/invitations/accept` with `{ token, name, password }` (the `AcceptInvitationRequest` type; validate with `acceptInvitationRequestSchema`). On 200 the user is logged in (cookies are set), so redirect into the app. A 404 means the invitation is no longer valid; a 409 means the account already exists.
 
-Mark this route to render on the client, not prerendered, in `app.routes.server.ts`: it depends on the query string and calls the API.
+The route already renders on the client (see `app.routes.server.ts`), which it needs because it depends on the query string and calls the API.
 
 ## SSR notes
 
-- `app.routes.server.ts` currently prerenders every route (`**` → `RenderMode.Prerender`). Use `RenderMode.Client` or `RenderMode.Server` for dynamic or authenticated pages.
+- `app.routes.server.ts` renders every route on the client (`**` → `RenderMode.Client`), because the pages depend on the signed-in user and the query string. A public page could switch to `RenderMode.Prerender` later.
 - In production the SSR server only answers requests whose `Host` header is on its allow list, which protects against server-side request forgery. `localhost` is allowed by default. Add your domains to `security.allowedHosts` in [`project.json`](project.json), or set `NG_ALLOWED_HOSTS` (comma-separated).
 - Browser-only APIs (`window`, `localStorage`, `BroadcastChannel`) aren't available during SSR. Guard them with `isPlatformBrowser` or `afterNextRender`.
 

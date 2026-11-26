@@ -1,0 +1,35 @@
+<hlm-sidebar collapsible="icon" srOnlySheetTitle="Navigation">
+  <hlm-sidebar-header class="h-14 justify-center">
+    <a
+      routerLink="/dashboard"
+      class="flex items-center rounded-md px-0.5"
+      aria-label="Quaxly, go to dashboard"
+    >
+      <app-logo [variant]="collapsed() ? 'mark' : 'full'" />
+    </a>
+  </hlm-sidebar-header>
+
+  <hlm-sidebar-content>
+    <hlm-sidebar-group>
+      <ul hlmSidebarMenu>
+        @for (item of navItems; track item.path) {
+        <li hlmSidebarMenuItem>
+          <a
+            hlmSidebarMenuButton
+            closeMobileSidebarOnClick
+            [routerLink]="item.path"
+            routerLinkActive
+            #rla="routerLinkActive"
+            [isActive]="rla.isActive"
+            [attr.aria-current]="rla.isActive ? 'page' : null"
+            [tooltip]="item.label"
+          >
+            <ng-icon [name]="item.icon" />
+            <span>{{ item.label }}</span>
+          </a>
+        </li>
+        }
+      </ul>
+    </hlm-sidebar-group>
+  </hlm-sidebar-content>
+</hlm-sidebar>

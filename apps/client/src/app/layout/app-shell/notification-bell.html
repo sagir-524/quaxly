@@ -1,0 +1,18 @@
+<button
+  hlmBtn
+  variant="ghost"
+  size="icon"
+  class="relative"
+  [attr.aria-label]="label()"
+>
+  <ng-icon name="lucideBell" />
+  @if (badge(); as badge) {
+  <span
+    hlmBadge
+    class="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 text-[10px] tabular-nums"
+    aria-hidden="true"
+  >
+    {{ badge }}
+  </span>
+  }
+</button>

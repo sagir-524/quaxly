@@ -1,0 +1,20 @@
+<button
+  hlmBtn
+  variant="ghost"
+  size="icon"
+  class="-ms-2"
+  [attr.aria-label]="toggleLabel()"
+  (click)="sidebar.toggleSidebar()"
+>
+  <ng-icon name="lucideMenu" />
+</button>
+<hlm-separator
+  orientation="vertical"
+  class="me-2 data-vertical:h-4 data-vertical:self-center"
+/>
+<app-breadcrumbs class="min-w-0 flex-1" />
+<div class="flex items-center gap-1">
+  <app-theme-toggle />
+  <app-notification-bell />
+  <app-user-menu />
+</div>

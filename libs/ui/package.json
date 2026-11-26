@@ -8,7 +8,9 @@
     "cn": "^0.5.2",
     "@angular/cdk": "~22.2.0",
     "@ng-icons/core": ">=32.0.0 <34.0.0",
-    "@ng-icons/lucide": ">=32.0.0 <34.0.0"
+    "@ng-icons/lucide": ">=32.0.0 <34.0.0",
+    "@angular/common": "~22.2.0",
+    "@angular/router": "~22.2.0"
   },
   "sideEffects": false,
   "private": true

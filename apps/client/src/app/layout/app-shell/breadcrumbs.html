@@ -1,0 +1,17 @@
+<nav hlmBreadcrumb>
+  <ol hlmBreadcrumbList>
+    @for (crumb of breadcrumbs(); track crumb.url; let last = $last) { @if
+    (last) {
+    <li hlmBreadcrumbItem>
+      <span hlmBreadcrumbPage>{{ crumb.label }}</span>
+    </li>
+    } @else {
+    <li hlmBreadcrumbItem class="hidden sm:inline-flex">
+      <a hlmBreadcrumbLink [link]="crumb.url">{{ crumb.label }}</a>
+    </li>
+    <li hlmBreadcrumbSeparator class="hidden sm:inline-flex">
+      <ng-icon name="lucideChevronRight" />
+    </li>
+    } }
+  </ol>
+</nav>

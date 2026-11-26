@@ -4,7 +4,8 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { appRoutes } from './app.routes';
 import { ThemeService } from './core/theme/theme.service';
 import {
@@ -16,7 +17,9 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideClientHydration(withEventReplay()),
     provideBrowserGlobalErrorListeners(),
-    provideRouter(appRoutes),
+    // Query params (e.g. ?token=, ?returnUrl=) arrive as component inputs.
+    provideRouter(appRoutes, withComponentInputBinding()),
+    provideSpartanHlm(),
     // Start the theme service at boot so it follows OS changes in system mode.
     provideAppInitializer(() => {
       inject(ThemeService);

@@ -1,0 +1,100 @@
+@if (token()) {
+<form hlmCard [formRoot]="inviteForm">
+  <div hlmCardHeader>
+    <h1 hlmCardTitle>Accept your invitation</h1>
+    <p hlmCardDescription>
+      Choose your name and a password to finish setting up your account.
+    </p>
+  </div>
+
+  <div hlmCardContent class="flex flex-col gap-4">
+    @if (error(); as message) {
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" />
+      <p hlmAlertDescription>{{ message }}</p>
+    </div>
+    }
+
+    <div hlmFieldGroup>
+      <div hlmField>
+        <label hlmFieldLabel for="invite-name">Name</label>
+        <input
+          hlmInput
+          id="invite-name"
+          autocomplete="name"
+          [formField]="inviteForm.name"
+        />
+        <hlm-field-error validator="required">Enter your name.</hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="invite-password">Password</label>
+        <input
+          hlmInput
+          id="invite-password"
+          type="password"
+          autocomplete="new-password"
+          [formField]="inviteForm.password"
+        />
+        <p hlmFieldDescription>At least {{ minLength }} characters.</p>
+        <hlm-field-error validator="required"
+          >Enter a password.</hlm-field-error
+        >
+        <hlm-field-error validator="minLength">
+          Use at least {{ minLength }} characters.
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="invite-confirm">Confirm password</label>
+        <input
+          hlmInput
+          id="invite-confirm"
+          type="password"
+          autocomplete="new-password"
+          [formField]="inviteForm.confirmPassword"
+        />
+        <hlm-field-error validator="required"
+          >Confirm your password.</hlm-field-error
+        >
+        <hlm-field-error validator="passwordMismatch">
+          The passwords don't match.
+        </hlm-field-error>
+      </div>
+    </div>
+  </div>
+
+  <div hlmCardFooter>
+    <button
+      hlmBtn
+      type="submit"
+      class="w-full"
+      [disabled]="inviteForm().submitting()"
+    >
+      @if (inviteForm().submitting()) {
+      <hlm-spinner aria-label="Creating your account" />
+      } Create account
+    </button>
+  </div>
+</form>
+} @else {
+<section hlmCard>
+  <div hlmCardHeader>
+    <h1 hlmCardTitle>Invitation link not valid</h1>
+  </div>
+  <div hlmCardContent>
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" />
+      <p hlmAlertDescription>
+        This invitation link is invalid, already used or expired. Ask whoever
+        invited you to send a new one.
+      </p>
+    </div>
+  </div>
+  <div hlmCardFooter>
+    <a hlmBtn variant="outline" class="w-full" routerLink="/login"
+      >Go to sign in</a
+    >
+  </div>
+</section>
+}
