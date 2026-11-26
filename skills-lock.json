@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "skills": {
+    "angular-developer": {
+      "source": "angular/skills",
+      "commit": "8be7db32d66e643c5e8e2a871dedd44435df6b7a",
+      "sourceType": "github",
+      "skillPath": "angular-developer/SKILL.md",
+      "computedHash": "05d5488f770874f6f12e6d365611a6eae449f29481a52cd8a89929e448426c54",
+      "installMode": "copy"
+    },
+    "spartan": {
+      "source": "spartan-ng/spartan",
+      "commit": "0a14a52e79ebc4b5b1a45ac55041912fcd80113d",
+      "sourceType": "github",
+      "skillPath": "skills/spartan/SKILL.md",
+      "computedHash": "9f2ff4478e54ddd6646a2d7900d3a1435b662584e53b5a9ff5128281d47dc932",
+      "installMode": "copy"
+    }
+  }
+}
