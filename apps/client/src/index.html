@@ -6,6 +6,21 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!-- Apply the saved color mode before first paint to avoid a theme flash.
+         Keep the key and logic in sync with ThemeService. -->
+    <script>
+      (function () {
+        var mode = 'system';
+        try {
+          mode = localStorage.getItem('quaxly-theme') || 'system';
+        } catch (e) {}
+        var dark =
+          mode === 'dark' ||
+          (mode !== 'light' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>
