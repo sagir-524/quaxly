@@ -9,11 +9,14 @@ function mockSystemTheme(prefersDark: boolean) {
   const listeners = new Set<ChangeListener>();
   const query = {
     matches: prefersDark,
-    addEventListener: (_: string, listener: ChangeListener) => listeners.add(listener),
+    addEventListener: (_: string, listener: ChangeListener) =>
+      listeners.add(listener),
     removeEventListener: (_: string, listener: ChangeListener) =>
       listeners.delete(listener),
   };
-  vi.spyOn(window, 'matchMedia').mockReturnValue(query as unknown as MediaQueryList);
+  vi.spyOn(window, 'matchMedia').mockReturnValue(
+    query as unknown as MediaQueryList,
+  );
   return {
     change(matches: boolean) {
       query.matches = matches;

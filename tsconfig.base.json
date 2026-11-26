@@ -14,7 +14,11 @@
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "paths": {
-      "@quaxly/shared": ["./libs/shared/src/index.ts"]
+      "@quaxly/shared": ["./libs/shared/src/index.ts"],
+      "@spartan-ng/helm": ["./libs/ui/src/index.ts"],
+      "@spartan-ng/helm/button": ["./libs/ui/button/src/index.ts"],
+      "@spartan-ng/helm/utils": ["./libs/ui/utils/src/index.ts"],
+      "@spartan-ng/helm/dropdown-menu": ["./libs/ui/dropdown-menu/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

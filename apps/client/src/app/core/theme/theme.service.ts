@@ -35,7 +35,9 @@ export class ThemeService {
     ? this.document.defaultView?.matchMedia?.(DARK_QUERY)
     : undefined;
 
-  private readonly systemPrefersDark = signal(this.mediaQuery?.matches ?? false);
+  private readonly systemPrefersDark = signal(
+    this.mediaQuery?.matches ?? false,
+  );
   private readonly modeState = signal<ThemeMode>(this.readStoredMode());
 
   /** The mode the user picked. */
@@ -75,7 +77,8 @@ export class ThemeService {
   private readStoredMode(): ThemeMode {
     if (!this.isBrowser) return 'system';
     try {
-      const stored = this.document.defaultView?.localStorage.getItem(THEME_STORAGE_KEY);
+      const stored =
+        this.document.defaultView?.localStorage.getItem(THEME_STORAGE_KEY);
       return THEME_MODES.find((mode) => mode === stored) ?? 'system';
     } catch {
       // Storage can be unavailable (private mode, blocked site data).
