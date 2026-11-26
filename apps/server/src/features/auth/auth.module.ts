@@ -1,0 +1,41 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { AuthCookiesService } from './auth-cookies.service';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
+import { LocalAuthGuard } from './guards/local-auth.guard';
+import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
+import { JwtStrategy } from './strategies/jwt.strategy';
+import { LocalStrategy } from './strategies/local.strategy';
+import { TokenService } from './token.service';
+
+/**
+ * Passport-based auth. Strategies: `local` (email + password), `jwt` (access-token cookie,
+ * applied globally) and `jwt-refresh` (refresh-token cookie). Add new login methods
+ * (OAuth, OIDC, SAML, API keys…) as further strategies that end in `AuthService.startSession()`.
+ */
+@Module({
+  imports: [
+    PassportModule.register({ session: false }),
+    // Secrets are passed per call (separate access/refresh secrets).
+    JwtModule.register({}),
+  ],
+  controllers: [AuthController],
+  providers: [
+    AuthService,
+    AuthCookiesService,
+    TokenService,
+    LocalStrategy,
+    JwtStrategy,
+    JwtRefreshStrategy,
+    LocalAuthGuard,
+    JwtRefreshGuard,
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+  ],
+  exports: [AuthService, AuthCookiesService],
+})
+export class AuthModule {}

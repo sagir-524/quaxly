@@ -1,11 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import cookieParser from 'cookie-parser';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app/app.module';
-import { AppConfigService } from './config';
+import { AppConfigService } from './core/config';
 import { OPENAPI_DOCS_PATH, setupOpenApi } from './openapi';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(app.get(PinoLogger));
+  app.use(cookieParser());
   const config = app.get(AppConfigService);
 
   const globalPrefix = 'api';

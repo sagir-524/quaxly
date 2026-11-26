@@ -1,4 +1,4 @@
-# Local development:   docker compose up -d                  (Postgres only)
+# Local development:   docker compose up -d                  (Postgres, Redis, Mailpit)
 # Full stack:          docker compose --profile app up --build
 
 services:
@@ -19,6 +19,37 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # AOF persistence: refresh-token sessions and queued mail survive a restart.
+    # noeviction: required by BullMQ, and keeps sessions from being silently evicted.
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    ports:
+      - '${REDIS_PORT:-6380}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Catches all outgoing mail in development. Web UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - '${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
 
   migrate:
     profiles: [app]
@@ -46,6 +77,15 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-quaxly}:${POSTGRES_PASSWORD:-quaxly}@postgres:5432/${POSTGRES_DB:-quaxly}
       OPENAPI_ENABLED: ${OPENAPI_ENABLED:-true}
+      REDIS_URL: redis://redis:6379
+      # Required (min 32 chars) — set in a root .env or the shell; the server refuses to boot without them.
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      APP_URL: ${APP_URL:-http://localhost:4200}
+      SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+      MAIL_FROM: ${MAIL_FROM:-Quaxly <no-reply@quaxly.local>}
+      # Set to true when served over HTTPS
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
       - '${SERVER_PORT:-3000}:3000'
     healthcheck:
@@ -57,6 +97,9 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
 volumes:
   postgres-data:
+  redis-data:

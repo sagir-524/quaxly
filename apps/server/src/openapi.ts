@@ -15,6 +15,7 @@ export function setupOpenApi(app: INestApplication): void {
     .setTitle('Quaxly API')
     .setDescription('Inventory and order management API')
     .setVersion('0.0.1')
+    .addCookieAuth('access_token')
     .build();
 
   const document = cleanupOpenApiDoc(SwaggerModule.createDocument(app, config));

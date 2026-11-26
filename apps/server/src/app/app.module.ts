@@ -1,15 +1,33 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
-import { AppConfigModule } from '../config';
-import { DatabaseModule } from '../database';
-import { HealthModule } from '../health/health.module';
+import { AuthModule } from '../features/auth';
+import { AppConfigModule } from '../core/config';
+import { DatabaseModule } from '../core/database';
+import { HealthModule } from '../features/health/health.module';
+import { InvitationsModule } from '../features/invitations/invitations.module';
+import { LoggingModule } from '../core/logging';
+import { MailModule } from '../core/mail';
+import { QueueModule } from '../core/queue';
+import { RedisModule } from '../core/redis';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ZodSerializationExceptionFilter } from './zod-serialization-exception.filter';
 
 @Module({
-  imports: [AppConfigModule, DatabaseModule, HealthModule],
+  imports: [
+    // core: reusable infrastructure
+    AppConfigModule,
+    LoggingModule,
+    DatabaseModule,
+    RedisModule,
+    QueueModule,
+    MailModule.forRoot(),
+    // features
+    AuthModule,
+    InvitationsModule,
+    HealthModule,
+  ],
   controllers: [AppController],
   providers: [
     AppService,

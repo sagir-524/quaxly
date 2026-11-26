@@ -1,0 +1,5 @@
+// Barrel for all Drizzle table definitions (one file per domain area).
+// drizzle-kit reads this folder to generate SQL migrations into apps/server/drizzle/.
+// Primary keys: always `id()` from ./_columns (UUIDv7) — see .claude/rules/database.md.
+export * from './users';
+export * from './invitations';
