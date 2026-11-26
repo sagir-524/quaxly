@@ -68,7 +68,9 @@
       "unitTestRunner": "none"
     },
     "@nx/angular:component": {
-      "style": "css"
+      "style": "css",
+      "inlineTemplate": false,
+      "inlineStyle": false
     }
   }
 }
