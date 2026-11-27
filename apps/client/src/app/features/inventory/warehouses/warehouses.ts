@@ -35,11 +35,13 @@ import {
   type WarehouseFormDialogContext,
 } from './dialogs/warehouse-form-dialog/warehouse-form-dialog';
 import { WarehousesApiService } from './warehouses-api.service';
+import { PageHeader } from '../../../shared/components/page-header/page-header';
 
 /** Warehouses: search, filter by status, sort; create, edit, (de)activate and delete. */
 @Component({
   selector: 'app-warehouses',
   imports: [
+    PageHeader,
     DatePipe,
     NgIcon,
     Can,

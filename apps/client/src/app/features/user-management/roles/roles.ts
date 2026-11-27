@@ -35,11 +35,13 @@ import {
   type RoleFormDialogContext,
 } from '../dialogs/role-form-dialog/role-form-dialog';
 import { RolesApiService } from '../services/roles-api.service';
+import { PageHeader } from '../../../shared/components/page-header/page-header';
 
 /** Roles: search, filter by status, sort; create, edit, (de)activate and delete. */
 @Component({
   selector: 'app-roles',
   imports: [
+    PageHeader,
     DatePipe,
     NgIcon,
     Can,

@@ -1,20 +1,14 @@
 <section class="flex flex-col gap-6" aria-labelledby="invitations-title">
-  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div class="flex flex-col gap-1">
-      <h1 id="invitations-title" class="text-2xl font-semibold tracking-tight">
-        Invitations
-      </h1>
-      <p class="text-muted-foreground text-sm">
-        People join by accepting an invitation. They get the roles chosen when
-        they were invited.
-        @if (!seesEveryone()) { You see the invitations you sent. }
-      </p>
-    </div>
+  <app-page-header
+    titleId="invitations-title"
+    title="Invitations"
+    [description]="description()"
+  >
     <button *appCan="'invitations.manage'" hlmBtn (click)="invite()">
       <ng-icon name="lucideUserPlus" aria-hidden="true" />
       Send invitation
     </button>
-  </header>
+  </app-page-header>
 
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
     <app-search-input

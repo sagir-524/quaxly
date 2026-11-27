@@ -35,11 +35,13 @@ import {
   type SupplierFormDialogContext,
 } from './dialogs/supplier-form-dialog/supplier-form-dialog';
 import { SuppliersApiService } from './suppliers-api.service';
+import { PageHeader } from '../../../shared/components/page-header/page-header';
 
 /** Suppliers: search, filter by status, sort; create, edit, (de)activate and delete. */
 @Component({
   selector: 'app-suppliers',
   imports: [
+    PageHeader,
     DatePipe,
     NgIcon,
     Can,

@@ -45,6 +45,7 @@ import { ProfileService } from '../../core/services/profile.service';
 import { apiErrorMessage, httpStatus } from '../../core/utils/http-error';
 import { initialsOf } from '../../layout/app-shell/components/user-menu/user-menu';
 import { SchemaErrorPipe } from '../../shared/forms/schema-error.pipe';
+import { PageHeader } from '../../shared/components/page-header/page-header';
 
 /** Form model: every field is a string; blanks are sent as null. */
 interface ProfileModel {
@@ -84,6 +85,7 @@ const EMPTY_ADDRESS: AddressModel = {
 @Component({
   selector: 'app-profile',
   imports: [
+    PageHeader,
     FormRoot,
     FormField,
     NgIcon,

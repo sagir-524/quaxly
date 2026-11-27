@@ -36,11 +36,13 @@ import {
   type BrandFormDialogContext,
 } from './dialogs/brand-form-dialog/brand-form-dialog';
 import { BrandsApiService } from './brands-api.service';
+import { PageHeader } from '../../../shared/components/page-header/page-header';
 
 /** Brands: search, filter by status, sort; create, edit, (de)activate and delete. */
 @Component({
   selector: 'app-brands',
   imports: [
+    PageHeader,
     DatePipe,
     NgIcon,
     Can,

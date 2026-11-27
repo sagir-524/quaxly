@@ -33,6 +33,7 @@ import { SearchInput } from '../../../shared/list/search-input/search-input';
 import { SortHeader } from '../../../shared/list/sort-header/sort-header';
 import { InviteDialog } from '../dialogs/invite-dialog/invite-dialog';
 import { InvitationsApiService } from '../services/invitations-api.service';
+import { PageHeader } from '../../../shared/components/page-header/page-header';
 
 const STATUSES: readonly InvitationStatus[] = [
   'pending',
@@ -70,6 +71,7 @@ const REVOKE_BLOCKER: Record<InvitationStatus, string | null> = {
 @Component({
   selector: 'app-invitations',
   imports: [
+    PageHeader,
     DatePipe,
     NgIcon,
     Can,
@@ -112,6 +114,11 @@ export class Invitations {
   /** Only superadmins see other people's invitations, so only they need "Invited by". */
   protected readonly seesEveryone = computed(
     () => !!this.auth.user()?.isSuperadmin,
+  );
+  protected readonly description = computed(
+    () =>
+      'People join by accepting an invitation. They get the roles chosen when they were invited.' +
+      (this.seesEveryone() ? '' : ' You see the invitations you sent.'),
   );
   protected readonly revokeBlocker = REVOKE_BLOCKER;
   protected readonly skeletonRows = [1, 2, 3, 4];

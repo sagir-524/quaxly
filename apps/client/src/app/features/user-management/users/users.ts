@@ -35,11 +35,13 @@ import {
 } from '../dialogs/user-roles-dialog/user-roles-dialog';
 import { RolesApiService } from '../services/roles-api.service';
 import { UsersApiService } from '../services/users-api.service';
+import { PageHeader } from '../../../shared/components/page-header/page-header';
 
 /** Users: search, filter by status and role, sort; enable/disable and set roles. */
 @Component({
   selector: 'app-users',
   imports: [
+    PageHeader,
     DatePipe,
     NgIcon,
     Can,

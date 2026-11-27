@@ -1,11 +1,9 @@
 <section class="flex flex-col gap-6" aria-labelledby="users-title">
-  <header class="flex flex-col gap-1">
-    <h1 id="users-title" class="text-2xl font-semibold tracking-tight">Users</h1>
-    <p class="text-muted-foreground text-sm">
-      Everyone with an account. New people join through
-      <span class="text-foreground">invitations</span>.
-    </p>
-  </header>
+  <app-page-header
+    titleId="users-title"
+    title="Users"
+    description="Everyone with an account. New people join through invitations."
+  />
 
   <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
     <app-search-input

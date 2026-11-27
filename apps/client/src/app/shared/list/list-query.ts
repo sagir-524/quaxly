@@ -1,7 +1,6 @@
-import { computed, inject, type Signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, type ParamMap, Router } from '@angular/router';
+import { computed, type Signal, type WritableSignal } from '@angular/core';
 import { DEFAULT_PAGE_SIZE, type SortOrder } from '@quaxly/shared';
+import { linkedQueryParam } from 'ngxtension/linked-query-param';
 
 export interface ListQueryConfig<S extends string, F extends string> {
   readonly sortColumns: readonly S[];
@@ -42,93 +41,107 @@ export interface ListQuery<S extends string, F extends string> {
   setPage(page: number): void;
 }
 
+/** URL updates replace the history entry, so typing a search doesn't flood back/forward. */
+const NAV = { replaceUrl: true } as const;
+
 /**
- * List state (search, filters, sort, page) kept in the URL's query params, so it
- * survives reloads, can be shared as a link, and works with back/forward.
- * Unknown or invalid values fall back to the defaults. Changing the search or a
- * filter goes back to page 1. Call in an injection context (a component field).
+ * List state (search, filters, sort, page) kept in the URL's query params with
+ * ngxtension's `linkedQueryParam`, so it survives reloads, can be shared as a link,
+ * and works with back/forward. Unknown or invalid values fall back to the defaults,
+ * and defaults are left out of the URL. Changing the search, a filter or the sort
+ * goes back to page 1; the writes in one call are coalesced into one navigation.
+ * Call in an injection context (a component field).
  */
 export function injectListQuery<S extends string, F extends string = never>(
   config: ListQueryConfig<S, F>,
 ): ListQuery<S, F> {
-  const router = inject(Router);
-  const route = inject(ActivatedRoute);
-  const paramMap = toSignal(route.queryParamMap, {
-    initialValue: route.snapshot.queryParamMap,
-  });
   const defaultOrder = config.defaultOrder ?? 'asc';
   const pageSize = config.pageSize ?? DEFAULT_PAGE_SIZE;
-  const filterNames = Object.keys(config.filters ?? {}) as F[];
 
-  const read = (map: ParamMap) => {
-    const sortParam = map.get('sort') as S | null;
-    const orderParam = map.get('order');
-    const pageParam = Number(map.get('page'));
-    const filters: Partial<Record<F, string>> = {};
-    for (const name of filterNames) {
-      const value = map.get(name);
-      const accepts = config.filters?.[name];
-      if (
-        value &&
-        accepts &&
-        (typeof accepts === 'function' ? accepts(value) : accepts.includes(value))
-      ) {
-        filters[name] = value;
-      }
-    }
-    return {
-      q: (map.get('q') ?? '').trim(),
-      sort:
-        sortParam && config.sortColumns.includes(sortParam)
-          ? sortParam
-          : config.defaultSort,
-      order: (orderParam === 'asc' || orderParam === 'desc'
-        ? orderParam
-        : defaultOrder) as SortOrder,
-      page: Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1,
-      filters,
-    };
-  };
+  // Always `set()` concrete values: `set(null)` would leave the signal null until
+  // the navigation lands. `stringify` drops defaults from the URL instead.
+  const q = linkedQueryParam<string>('q', {
+    ...NAV,
+    parse: (v) => (v ?? '').trim(),
+    stringify: (v) => v.trim() || null,
+  });
+  const sort = linkedQueryParam<S>('sort', {
+    ...NAV,
+    parse: (v) =>
+      v && (config.sortColumns as readonly string[]).includes(v)
+        ? (v as S)
+        : config.defaultSort,
+    stringify: (v) => (v === config.defaultSort ? null : v),
+  });
+  const order = linkedQueryParam<SortOrder>('order', {
+    ...NAV,
+    parse: (v) => (v === 'asc' || v === 'desc' ? v : defaultOrder),
+    stringify: (v) => (v === defaultOrder ? null : v),
+  });
+  const page = linkedQueryParam<number>('page', {
+    ...NAV,
+    parse: (v) => {
+      const n = Number(v);
+      return Number.isInteger(n) && n > 0 ? n : 1;
+    },
+    stringify: (v) => (v > 1 ? v : null),
+  });
 
-  const state = computed(() => read(paramMap()));
-
-  const navigate = (patch: Record<string, string | number | null>) =>
-    void router.navigate([], {
-      relativeTo: route,
-      queryParams: patch,
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
+  const filterParams = {} as Record<F, WritableSignal<string | undefined>>;
+  for (const [name, accepts] of Object.entries(config.filters ?? {}) as [
+    F,
+    readonly string[] | ((value: string) => boolean),
+  ][]) {
+    filterParams[name] = linkedQueryParam<string | undefined>(name, {
+      ...NAV,
+      parse: (v) =>
+        v && (typeof accepts === 'function' ? accepts(v) : accepts.includes(v))
+          ? v
+          : undefined,
+      stringify: (v) => v || null,
     });
+  }
+
+  const filters = computed(() => {
+    const values: Partial<Record<F, string>> = {};
+    for (const name of Object.keys(filterParams) as F[]) {
+      const value = filterParams[name]();
+      if (value) values[name] = value;
+    }
+    return values;
+  });
 
   return {
-    q: computed(() => state().q),
-    sort: computed(() => state().sort),
-    order: computed(() => state().order),
-    page: computed(() => state().page),
-    filters: computed(() => state().filters),
-    params: computed(() => {
-      const s = state();
-      return {
-        ...s.filters,
-        q: s.q || undefined,
-        sort: s.sort,
-        order: s.order,
-        page: s.page,
-        pageSize,
-      };
-    }),
-    isFiltered: computed(
-      () => !!state().q || Object.keys(state().filters).length > 0,
-    ),
-    setSearch: (q) => navigate({ q: q.trim() || null, page: null }),
-    setFilter: (name, value) => navigate({ [name]: value || null, page: null }),
-    toggleSort: (column) => {
-      const s = state();
-      const order: SortOrder =
-        s.sort === column ? (s.order === 'asc' ? 'desc' : 'asc') : 'asc';
-      navigate({ sort: column, order, page: null });
+    q: q.asReadonly(),
+    sort: sort.asReadonly(),
+    order: order.asReadonly(),
+    page: page.asReadonly(),
+    filters,
+    params: computed(() => ({
+      ...filters(),
+      q: q() || undefined,
+      sort: sort(),
+      order: order(),
+      page: page(),
+      pageSize,
+    })),
+    isFiltered: computed(() => !!q() || Object.keys(filters()).length > 0),
+    setSearch: (value) => {
+      q.set(value.trim());
+      page.set(1);
     },
-    setPage: (page) => navigate({ page: page > 1 ? page : null }),
+    setFilter: (name, value) => {
+      filterParams[name].set(value || undefined);
+      page.set(1);
+    },
+    toggleSort: (column) => {
+      order.set(
+        sort() === column ? (order() === 'asc' ? 'desc' : 'asc') : 'asc',
+      );
+      sort.set(column);
+      page.set(1);
+    },
+    setPage: (value) => page.set(value > 1 ? value : 1),
   };
 }
 

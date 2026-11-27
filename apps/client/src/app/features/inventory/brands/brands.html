@@ -1,14 +1,14 @@
 <section class="flex flex-col gap-6" aria-labelledby="brands-title">
-  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div class="flex flex-col gap-1">
-      <h1 id="brands-title" class="text-2xl font-semibold tracking-tight">Brands</h1>
-      <p class="text-muted-foreground text-sm">The brands your products are sold under.</p>
-    </div>
+  <app-page-header
+    titleId="brands-title"
+    title="Brands"
+    description="The brands your products are sold under."
+  >
     <button *appCan="'brands.manage'" hlmBtn (click)="create()">
       <ng-icon name="lucidePlus" aria-hidden="true" />
       Create brand
     </button>
-  </header>
+  </app-page-header>
 
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
     <app-search-input

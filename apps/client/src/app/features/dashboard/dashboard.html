@@ -1,4 +1,1 @@
-<h1 class="text-2xl font-semibold tracking-tight">
-  Welcome{{ user()?.name ? ', ' + user()?.name : '' }}
-</h1>
-<p class="text-muted-foreground">Your dashboard will live here.</p>
+<app-page-header [title]="greeting()" description="Your dashboard will live here." />
