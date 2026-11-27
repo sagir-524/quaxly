@@ -9,6 +9,9 @@
   [attr.aria-label]="'Account menu for ' + (user?.name ?? 'guest')"
 >
   <hlm-avatar size="sm">
+    @if (user?.avatarUrl; as src) {
+    <img hlmAvatarImage [src]="src" alt="" />
+    }
     <span hlmAvatarFallback>{{ initials() }}</span>
   </hlm-avatar>
 </button>
@@ -22,7 +25,12 @@
       </span>
     </hlm-dropdown-menu-label>
     <hlm-dropdown-menu-separator />
-    <button hlmDropdownMenuItem (triggered)="auth.logout()">
+    <a hlmDropdownMenuItem routerLink="/profile">
+      <ng-icon name="lucideUserRound" />
+      Profile
+    </a>
+    <hlm-dropdown-menu-separator />
+    <button hlmDropdownMenuItem (triggered)="logout()">
       <ng-icon name="lucideLogOut" />
       Log out
     </button>

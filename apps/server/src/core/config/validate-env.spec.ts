@@ -23,6 +23,7 @@ describe('validateEnv', () => {
       JWT_ACCESS_TTL_SECONDS: 900,
       JWT_REFRESH_TTL_SECONDS: 604800,
       INVITE_TTL_HOURS: 72,
+      PASSWORD_RESET_TTL_MINUTES: 30,
     });
   });
 

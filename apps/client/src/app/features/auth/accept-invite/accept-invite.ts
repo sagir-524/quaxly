@@ -1,16 +1,26 @@
-import { Component, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
   form,
   FormField,
   FormRoot,
-  minLength,
   required,
-  validate,
+  validateStandardSchema,
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCircleAlert } from '@ng-icons/lucide';
+import { personNameSchema } from '@quaxly/shared';
 import { PASSWORD_MIN_LENGTH } from '@quaxly/shared/constants';
+import { firstValueFrom } from 'rxjs';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -18,7 +28,10 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { AuthService } from '../../../core/services/auth.service';
+import { httpStatus } from '../../../core/utils/http-error';
+import { newPasswordRules } from '../../../core/utils/password-validators';
 import { DEFAULT_SIGNED_IN_URL } from '../../../core/utils/safe-return-url';
+import { SchemaErrorPipe } from '../../../shared/forms/schema-error.pipe';
 
 interface AcceptInviteModel {
   name: string;
@@ -26,12 +39,11 @@ interface AcceptInviteModel {
   confirmPassword: string;
 }
 
+type InviteState = 'checking' | 'valid' | 'invalid';
+
 /**
- * Landing page for invitation emails (`/accept-invite?token=…`): the invitee
- * picks a name and password to create their account.
- *
- * TODO(api): verify the token on load (POST /api/invitations/verify) to show
- * who invited them, their email and the expiry, and handle invalid links (404).
+ * Landing page for invitation emails (`/accept-invite?token=…`). Verifies the
+ * token to show who invited them, then the invitee picks a name and password.
  */
 @Component({
   selector: 'app-accept-invite',
@@ -40,6 +52,7 @@ interface AcceptInviteModel {
     FormField,
     RouterLink,
     NgIcon,
+    SchemaErrorPipe,
     HlmAlertImports,
     HlmButtonImports,
     HlmCardImports,
@@ -48,96 +61,8 @@ interface AcceptInviteModel {
     HlmSpinnerImports,
   ],
   providers: [provideIcons({ lucideCircleAlert })],
-  template: `
-    @if (token()) {
-      <form hlmCard [formRoot]="inviteForm">
-        <div hlmCardHeader>
-          <h1 hlmCardTitle>Accept your invitation</h1>
-          <p hlmCardDescription>Choose your name and a password to finish setting up your account.</p>
-        </div>
-
-        <div hlmCardContent class="flex flex-col gap-4">
-          @if (error(); as message) {
-            <div hlmAlert variant="destructive">
-              <ng-icon name="lucideCircleAlert" />
-              <p hlmAlertDescription>{{ message }}</p>
-            </div>
-          }
-
-          <div hlmFieldGroup>
-            <div hlmField>
-              <label hlmFieldLabel for="invite-name">Name</label>
-              <input
-                hlmInput
-                id="invite-name"
-                autocomplete="name"
-                [formField]="inviteForm.name"
-              />
-              <hlm-field-error validator="required">Enter your name.</hlm-field-error>
-            </div>
-
-            <div hlmField>
-              <label hlmFieldLabel for="invite-password">Password</label>
-              <input
-                hlmInput
-                id="invite-password"
-                type="password"
-                autocomplete="new-password"
-                [formField]="inviteForm.password"
-              />
-              <p hlmFieldDescription>At least {{ minLength }} characters.</p>
-              <hlm-field-error validator="required">Enter a password.</hlm-field-error>
-              <hlm-field-error validator="minLength">
-                Use at least {{ minLength }} characters.
-              </hlm-field-error>
-            </div>
-
-            <div hlmField>
-              <label hlmFieldLabel for="invite-confirm">Confirm password</label>
-              <input
-                hlmInput
-                id="invite-confirm"
-                type="password"
-                autocomplete="new-password"
-                [formField]="inviteForm.confirmPassword"
-              />
-              <hlm-field-error validator="required">Confirm your password.</hlm-field-error>
-              <hlm-field-error validator="passwordMismatch">
-                The passwords don't match.
-              </hlm-field-error>
-            </div>
-          </div>
-        </div>
-
-        <div hlmCardFooter>
-          <button hlmBtn type="submit" class="w-full" [disabled]="inviteForm().submitting()">
-            @if (inviteForm().submitting()) {
-              <hlm-spinner aria-label="Creating your account" />
-            }
-            Create account
-          </button>
-        </div>
-      </form>
-    } @else {
-      <section hlmCard>
-        <div hlmCardHeader>
-          <h1 hlmCardTitle>Invitation link not valid</h1>
-        </div>
-        <div hlmCardContent>
-          <div hlmAlert variant="destructive">
-            <ng-icon name="lucideCircleAlert" />
-            <p hlmAlertDescription>
-              This invitation link is invalid, already used or expired. Ask whoever invited you to
-              send a new one.
-            </p>
-          </div>
-        </div>
-        <div hlmCardFooter>
-          <a hlmBtn variant="outline" class="w-full" routerLink="/login">Go to sign in</a>
-        </div>
-      </section>
-    }
-  `,
+  templateUrl: './accept-invite.html',
+  styleUrl: './accept-invite.css',
 })
 export class AcceptInvite {
   private readonly auth = inject(AuthService);
@@ -147,7 +72,27 @@ export class AcceptInvite {
   readonly token = input<string>();
 
   protected readonly minLength = PASSWORD_MIN_LENGTH;
+  /** Verifies the token on load to show who the invitation is from. */
+  protected readonly invitation = rxResource({
+    params: () => this.token() || undefined,
+    stream: ({ params: token }) => this.auth.verifyInvitation(token),
+  });
+  protected readonly preview = computed(() =>
+    this.invitation.hasValue() ? this.invitation.value() : null,
+  );
+  /** Set when accepting reveals the invitation is no longer valid. */
+  private readonly invalidOnSubmit = signal(false);
+
+  protected readonly state = computed<InviteState>(() => {
+    if (!this.token() || this.invalidOnSubmit()) return 'invalid';
+    if (this.invitation.isLoading()) return 'checking';
+    // Only a definite "no" hides the form; on network errors let them try.
+    const status = httpStatus(this.invitation.error());
+    return status === 404 || status === 400 ? 'invalid' : 'valid';
+  });
   protected readonly error = signal<string | null>(null);
+  /** Set on 409: an account already exists for this email. */
+  protected readonly accountExists = signal(false);
 
   private readonly model = signal<AcceptInviteModel>({
     name: '',
@@ -159,28 +104,41 @@ export class AcceptInvite {
     this.model,
     (path) => {
       required(path.name);
-      required(path.password);
-      minLength(path.password, PASSWORD_MIN_LENGTH);
-      required(path.confirmPassword);
-      validate(path.confirmPassword, ({ value, valueOf }) =>
-        value() && value() !== valueOf(path.password)
-          ? { kind: 'passwordMismatch' }
-          : null,
-      );
+      validateStandardSchema(path.name, personNameSchema);
+      newPasswordRules(path.password, path.confirmPassword);
     },
     { submission: { action: () => this.accept() } },
   );
+
+  constructor() {
+    // Pre-fill the name the inviter suggested, unless the user typed one already.
+    effect(() => {
+      const suggested = this.preview()?.name;
+      if (suggested && !untracked(this.model).name) {
+        this.model.update((m) => ({ ...m, name: suggested }));
+      }
+    });
+  }
 
   private async accept(): Promise<undefined> {
     const token = this.token();
     if (!token) return;
     this.error.set(null);
+    this.accountExists.set(false);
     const { name, password } = this.model();
     try {
-      await this.auth.acceptInvitation({ token, name: name.trim(), password });
-    } catch {
-      // TODO(api): 404 → invitation no longer valid; 409 → account exists, sign in instead.
-      this.error.set('Something went wrong. Please try again.');
+      await firstValueFrom(
+        this.auth.acceptInvitation({ token, name: name.trim(), password }),
+      );
+    } catch (err) {
+      const status = httpStatus(err);
+      if (status === 404) {
+        this.invalidOnSubmit.set(true);
+      } else if (status === 409) {
+        this.accountExists.set(true);
+      } else {
+        this.error.set('Something went wrong. Please try again.');
+      }
       return;
     }
     await this.router.navigateByUrl(DEFAULT_SIGNED_IN_URL);

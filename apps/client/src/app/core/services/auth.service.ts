@@ -1,61 +1,143 @@
-import { inject, Service, signal } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { computed, inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
   AcceptInvitationRequest,
+  ForgotPasswordRequest,
+  InvitationPreview,
   LoginRequest,
+  ResetPasswordRequest,
   User,
 } from '@quaxly/shared';
+import {
+  catchError,
+  finalize,
+  type Observable,
+  of,
+  shareReplay,
+  tap,
+} from 'rxjs';
 
-/** Stand-in user until the API is wired up. */
-const MOCK_USER: User = {
-  id: '00000000-0000-4000-8000-000000000000',
-  email: 'ada@example.com',
-  name: 'Ada Lovelace',
-  isSuperadmin: true,
-};
-
-/** Simulated network latency, so pending states are visible during development. */
-const STUB_DELAY_MS = 600;
+const API = '/api';
 
 /**
- * Owns the signed-in user.
+ * Owns the signed-in user and talks to the auth endpoints. Sessions live in
+ * http-only cookies set by the API, so the client never sees a token: it only
+ * knows who is signed in (from GET /api/auth/me, login, refresh or accept).
  *
- * STUB: nothing talks to the API yet. Each method notes the endpoint it will
- * call. Components only use this service, so wiring the API later means
- * changing these bodies (plus adding the interceptor and guards), not the pages.
+ * GET → httpResource (signals); mutations → Observables the caller subscribes to.
+ * See .claude/rules/angular-data-access.md.
  */
 @Service()
 export class AuthService {
+  private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly userState = signal<User | null>(MOCK_USER);
 
-  /** The signed-in user, or null when signed out. */
-  readonly user = this.userState.asReadonly();
+  /**
+   * The session, loaded once from GET /api/auth/me when the service is first used.
+   * An expired access token is renewed by the auth interceptor along the way.
+   * Login, refresh, accept and logout write into it with `set()`.
+   */
+  private readonly session = httpResource<User | null>(() => `${API}/auth/me`, {
+    defaultValue: null,
+  });
 
-  // TODO(api): POST /api/auth/login with { email, password }. A 401 means bad credentials.
-  async login(body: LoginRequest): Promise<User> {
-    await delay(STUB_DELAY_MS);
-    const user: User = { ...MOCK_USER, email: body.email.trim().toLowerCase() };
-    this.userState.set(user);
-    return user;
+  private refresh$?: Observable<User>;
+
+  /** The signed-in user, or null when signed out (or not checked yet). */
+  readonly user = computed(() =>
+    this.session.hasValue() ? this.session.value() : null,
+  );
+
+  /** False until GET /api/auth/me has answered (or the session was set locally). */
+  readonly sessionChecked = computed(() => {
+    const status = this.session.status();
+    return status !== 'idle' && status !== 'loading' && status !== 'reloading';
+  });
+
+  /** A 401 means wrong credentials (or a deactivated account). */
+  login(body: LoginRequest): Observable<User> {
+    return this.http
+      .post<User>(`${API}/auth/login`, body)
+      .pipe(tap((user) => this.session.set(user)));
   }
 
-  // TODO(api): POST /api/invitations/accept with { token, name, password }.
-  // A 404 means the invitation is no longer valid; a 409 means the account exists.
-  async acceptInvitation(body: AcceptInvitationRequest): Promise<User> {
-    await delay(STUB_DELAY_MS);
-    const user: User = { ...MOCK_USER, name: body.name.trim() };
-    this.userState.set(user);
-    return user;
+  /** Always ends signed out on /login, even if the request fails. */
+  logout(): Observable<void> {
+    return this.http.post<void>(`${API}/auth/logout`, null).pipe(
+      // The cookies may already be gone; signing out locally is what matters.
+      catchError(() => of(undefined)),
+      tap(() => {
+        this.session.set(null);
+        void this.router.navigateByUrl('/login');
+      }),
+    );
   }
 
-  // TODO(api): POST /api/auth/logout (always succeeds), then clear the user.
-  async logout(): Promise<void> {
-    this.userState.set(null);
-    await this.router.navigateByUrl('/login');
+  /**
+   * Swaps the refresh cookie for a new token pair. Concurrent callers share one
+   * request (refresh tokens are single use). Errors when the session is over,
+   * after signing the user out.
+   */
+  refresh(): Observable<User> {
+    this.refresh$ ??= this.http.post<User>(`${API}/auth/refresh`, null).pipe(
+      tap({
+        next: (user) => this.session.set(user),
+        error: () => this.handleSessionEnded(),
+      }),
+      finalize(() => (this.refresh$ = undefined)),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.refresh$;
   }
-}
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  /** Updates the cached user after the profile changed (name, avatar). */
+  patchUser(changes: Partial<Pick<User, 'name' | 'avatarUrl'>>): void {
+    const user = this.user();
+    if (user) this.session.set({ ...user, ...changes });
+  }
+
+  /** 404: the invitation is invalid, used, revoked or expired. */
+  verifyInvitation(token: string): Observable<InvitationPreview> {
+    return this.http.post<InvitationPreview>(`${API}/invitations/verify`, {
+      token,
+    });
+  }
+
+  /** 404: the invitation is no longer valid; 409: the account already exists. */
+  acceptInvitation(body: AcceptInvitationRequest): Observable<User> {
+    return this.http
+      .post<User>(`${API}/invitations/accept`, body)
+      .pipe(tap((user) => this.session.set(user)));
+  }
+
+  /** Succeeds whether or not the email has an account. */
+  forgotPassword(body: ForgotPasswordRequest): Observable<void> {
+    return this.http.post<void>(`${API}/auth/forgot-password`, body);
+  }
+
+  /** 404: the reset link is invalid, used or expired. */
+  verifyPasswordReset(token: string): Observable<void> {
+    return this.http.post<void>(`${API}/auth/reset-password/verify`, {
+      token,
+    });
+  }
+
+  /** Signs the user out everywhere; they sign in again with the new password. */
+  resetPassword(body: ResetPasswordRequest): Observable<void> {
+    return this.http
+      .post<void>(`${API}/auth/reset-password`, body)
+      .pipe(tap(() => this.session.set(null)));
+  }
+
+  /** The session can't be renewed: forget the user and, if they were signed in, send them to sign in. */
+  private handleSessionEnded(): void {
+    const wasSignedIn = !!this.user();
+    this.session.set(null);
+    if (wasSignedIn) {
+      void this.router.navigate(['/login'], {
+        queryParams: { returnUrl: this.router.url },
+      });
+    }
+  }
 }

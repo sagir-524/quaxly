@@ -13,6 +13,7 @@ describe('auth schemas', () => {
       email: 'a@b.co',
       name: 'A',
       isSuperadmin: false,
+      avatarUrl: null,
       passwordHash: 'secret',
     };
     expect(userSchema.parse(row)).not.toHaveProperty('passwordHash');

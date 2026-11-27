@@ -2,12 +2,15 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { MailModule } from '../../core/mail';
 import { AuthCookiesService } from './auth-cookies.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { LocalAuthGuard } from './guards/local-auth.guard';
+import { PasswordResetMail } from './password-reset.mail';
+import { PasswordResetService } from './password-reset.service';
 import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
@@ -23,12 +26,14 @@ import { TokenService } from './token.service';
     PassportModule.register({ session: false }),
     // Secrets are passed per call (separate access/refresh secrets).
     JwtModule.register({}),
+    MailModule.forFeature([PasswordResetMail]),
   ],
   controllers: [AuthController],
   providers: [
     AuthService,
     AuthCookiesService,
     TokenService,
+    PasswordResetService,
     LocalStrategy,
     JwtStrategy,
     JwtRefreshStrategy,

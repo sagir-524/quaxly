@@ -1,14 +1,35 @@
-@if (token()) {
+@switch (state()) { @case ('checking') {
+<section hlmCard aria-busy="true">
+  <div hlmCardContent class="flex items-center justify-center gap-3 py-8">
+    <hlm-spinner aria-hidden="true" />
+    <p class="text-muted-foreground text-sm" role="status">
+      Checking your invitation…
+    </p>
+  </div>
+</section>
+} @case ('valid') {
 <form hlmCard [formRoot]="inviteForm">
   <div hlmCardHeader>
     <h1 hlmCardTitle>Accept your invitation</h1>
     <p hlmCardDescription>
-      Choose your name and a password to finish setting up your account.
+      @if (preview(); as p) { {{ p.invitedBy }} invited
+      <strong class="text-foreground">{{ p.email }}</strong> to Quaxly. } Choose
+      your name and a password to finish setting up your account.
     </p>
   </div>
 
   <div hlmCardContent class="flex flex-col gap-4">
-    @if (error(); as message) {
+    @if (accountExists()) {
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" />
+      <p hlmAlertDescription>
+        An account with this email already exists.
+        <a routerLink="/login" class="font-medium underline underline-offset-4"
+          >Sign in instead</a
+        >.
+      </p>
+    </div>
+    } @if (error(); as message) {
     <div hlmAlert variant="destructive">
       <ng-icon name="lucideCircleAlert" />
       <p hlmAlertDescription>{{ message }}</p>
@@ -24,7 +45,9 @@
           autocomplete="name"
           [formField]="inviteForm.name"
         />
-        <hlm-field-error validator="required">Enter your name.</hlm-field-error>
+        <hlm-field-error validator="standardSchema">
+          {{ inviteForm.name().errors() | schemaError }}
+        </hlm-field-error>
       </div>
 
       <div hlmField>
@@ -37,11 +60,8 @@
           [formField]="inviteForm.password"
         />
         <p hlmFieldDescription>At least {{ minLength }} characters.</p>
-        <hlm-field-error validator="required"
-          >Enter a password.</hlm-field-error
-        >
-        <hlm-field-error validator="minLength">
-          Use at least {{ minLength }} characters.
+        <hlm-field-error validator="standardSchema">
+          {{ inviteForm.password().errors() | schemaError }}
         </hlm-field-error>
       </div>
 
@@ -77,7 +97,7 @@
     </button>
   </div>
 </form>
-} @else {
+} @case ('invalid') {
 <section hlmCard>
   <div hlmCardHeader>
     <h1 hlmCardTitle>Invitation link not valid</h1>
@@ -97,4 +117,4 @@
     >
   </div>
 </section>
-}
+} }

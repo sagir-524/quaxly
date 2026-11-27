@@ -8,6 +8,7 @@ import { HealthModule } from '../features/health/health.module';
 import { InvitationsModule } from '../features/invitations/invitations.module';
 import { LoggingModule } from '../core/logging';
 import { MailModule } from '../core/mail';
+import { ProfileModule } from '../features/profile/profile.module';
 import { QueueModule } from '../core/queue';
 import { RedisModule } from '../core/redis';
 import { AppController } from './app.controller';
@@ -26,6 +27,7 @@ import { ZodSerializationExceptionFilter } from './zod-serialization-exception.f
     // features
     AuthModule,
     InvitationsModule,
+    ProfileModule,
     HealthModule,
   ],
   controllers: [AppController],

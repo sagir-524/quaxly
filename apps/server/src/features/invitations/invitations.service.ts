@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, desc, eq, gt, isNull, lte, SQL, sql } from 'drizzle-orm';
-import { hashPassword } from '../../core/crypto';
+import { generateToken, hashPassword, hashToken } from '../../core/crypto';
 import { AppConfigService } from '../../core/config';
 import { Database, InjectDb } from '../../core/database';
 import { invitations, User, users } from '../../core/database/schema';
@@ -17,10 +17,6 @@ import type {
   InvitationStatus,
   UserRef,
 } from '@quaxly/shared';
-import {
-  generateInvitationToken,
-  hashInvitationToken,
-} from './invitation-token';
 
 const INVALID_INVITATION = 'This invitation is invalid or has expired';
 const userRef = { columns: { id: true, name: true, email: true } } as const;
@@ -50,7 +46,7 @@ export class InvitationsService {
       throw new ConflictException('A user with this email already exists');
     }
 
-    const { token, tokenHash } = generateInvitationToken();
+    const { token, tokenHash } = generateToken();
     const expiresAt = new Date(
       Date.now() + this.config.get('INVITE_TTL_HOURS') * 3_600_000,
     );
@@ -130,7 +126,7 @@ export class InvitationsService {
   async preview(token: string): Promise<InvitationPreview> {
     const row = await this.db.query.invitations.findFirst({
       where: and(
-        eq(invitations.tokenHash, hashInvitationToken(token)),
+        eq(invitations.tokenHash, hashToken(token)),
         statusFilter('pending'),
       ),
       with: { invitedBy: userRef },
@@ -151,7 +147,7 @@ export class InvitationsService {
     password: string;
   }): Promise<User> {
     const passwordHash = await hashPassword(input.password);
-    const tokenHash = hashInvitationToken(input.token);
+    const tokenHash = hashToken(input.token);
 
     try {
       return await this.db.transaction(async (tx) => {

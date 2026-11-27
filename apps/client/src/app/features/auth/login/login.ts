@@ -1,14 +1,16 @@
 import { Component, inject, input, signal } from '@angular/core';
 import {
-  email,
   form,
   FormField,
   FormRoot,
   required,
+  validateStandardSchema,
 } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCircleAlert } from '@ng-icons/lucide';
+import { lucideCircleAlert, lucideCircleCheck } from '@ng-icons/lucide';
+import { firstValueFrom } from 'rxjs';
+import { type LoginRequest, loginRequestSchema } from '@quaxly/shared';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -16,12 +18,9 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { AuthService } from '../../../core/services/auth.service';
+import { httpStatus } from '../../../core/utils/http-error';
 import { safeReturnUrl } from '../../../core/utils/safe-return-url';
-
-interface LoginModel {
-  email: string;
-  password: string;
-}
+import { SchemaErrorPipe } from '../../../shared/forms/schema-error.pipe';
 
 @Component({
   selector: 'app-login',
@@ -30,6 +29,7 @@ interface LoginModel {
     FormField,
     RouterLink,
     NgIcon,
+    SchemaErrorPipe,
     HlmAlertImports,
     HlmButtonImports,
     HlmCardImports,
@@ -37,7 +37,7 @@ interface LoginModel {
     HlmInputImports,
     HlmSpinnerImports,
   ],
-  providers: [provideIcons({ lucideCircleAlert })],
+  providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck })],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
@@ -48,17 +48,21 @@ export class Login {
   /** Where to go after signing in, from the `returnUrl` query param. */
   readonly returnUrl = input<string>();
 
+  /** Set (`?reset=1`) after a successful password reset. */
+  readonly reset = input<string>();
+
   /** Shown above the form when sign-in fails (e.g. the API's 401). */
   protected readonly error = signal<string | null>(null);
 
-  private readonly model = signal<LoginModel>({ email: '', password: '' });
+  private readonly model = signal<LoginRequest>({ email: '', password: '' });
 
   protected readonly loginForm = form(
     this.model,
     (path) => {
+      // required() marks the inputs as required; the messages come from the shared schema.
       required(path.email);
-      email(path.email);
       required(path.password);
+      validateStandardSchema(path, loginRequestSchema);
     },
     { submission: { action: () => this.signIn() } },
   );
@@ -66,10 +70,13 @@ export class Login {
   private async signIn(): Promise<undefined> {
     this.error.set(null);
     try {
-      await this.auth.login(this.model());
-    } catch {
-      // TODO(api): show "Invalid email or password" for a 401.
-      this.error.set('Something went wrong. Please try again.');
+      await firstValueFrom(this.auth.login(this.model()));
+    } catch (err) {
+      this.error.set(
+        httpStatus(err) === 401
+          ? 'Invalid email or password.'
+          : 'Something went wrong. Please try again.',
+      );
       return;
     }
     await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));

@@ -28,7 +28,7 @@ export class AuthService {
       user?.passwordHash ?? (await this.dummyHash),
       password,
     );
-    if (!user || !ok || !user.isActive) {
+    if (!user || !ok || user.deactivatedAt) {
       this.logger.warn({ email }, 'Failed login attempt');
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -56,6 +56,6 @@ export class AuthService {
     const user = await this.db.query.users.findFirst({
       where: eq(users.id, id),
     });
-    return user?.isActive ? user : null;
+    return user && !user.deactivatedAt ? user : null;
   }
 }

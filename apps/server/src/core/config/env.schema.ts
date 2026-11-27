@@ -41,6 +41,8 @@ export const envSchema = z
     MAIL_FROM: z.string().min(3),
 
     INVITE_TTL_HOURS: z.coerce.number().int().positive().default(72),
+    /** How long a password reset link stays valid. */
+    PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(30),
   })
   .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
     message: 'JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ',

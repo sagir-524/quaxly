@@ -4,4 +4,5 @@
 export * from './lib/common/common.schemas';
 export * from './lib/auth/auth.schemas';
 export * from './lib/invitations/invitations.schemas';
+export * from './lib/profile/profile.schemas';
 export * from './lib/health/health.schemas';

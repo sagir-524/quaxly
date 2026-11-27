@@ -8,6 +8,13 @@
       "when": 1795710619274,
       "tag": "0000_users_and_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795734993309,
+      "tag": "0001_user_profiles_addresses",
+      "breakpoints": true
     }
   ]
 }

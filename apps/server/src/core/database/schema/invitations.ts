@@ -79,10 +79,4 @@ export const invitationsRelations = relations(invitations, ({ one }) => ({
   }),
 }));
 
-export const usersRelations = relations(users, ({ many }) => ({
-  sentInvitations: many(invitations, { relationName: 'invitedBy' }),
-  acceptedInvitations: many(invitations, { relationName: 'acceptedBy' }),
-  revokedInvitations: many(invitations, { relationName: 'revokedBy' }),
-}));
-
 export type Invitation = typeof invitations.$inferSelect;

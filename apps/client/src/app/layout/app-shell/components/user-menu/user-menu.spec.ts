@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import type { User } from '@quaxly/shared';
 import { AuthService } from '../../../../core/services/auth.service';
 import { initialsOf, UserMenu } from './user-menu';
@@ -21,13 +23,17 @@ describe('UserMenu', () => {
     email: 'ada@example.com',
     name: 'Ada Lovelace',
     isSuperadmin: false,
+    avatarUrl: null,
   });
-  const logout = vi.fn().mockResolvedValue(undefined);
+  const logout = vi.fn().mockReturnValue(of(undefined));
 
   beforeEach(() => {
     logout.mockClear();
     TestBed.configureTestingModule({
-      providers: [{ provide: AuthService, useValue: { user, logout } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user, logout } },
+      ],
     });
   });
 
@@ -46,6 +52,9 @@ describe('UserMenu', () => {
     await fixture.whenStable();
     const menu = document.querySelector('hlm-dropdown-menu');
     expect(menu?.textContent).toContain('ada@example.com');
+    expect(menu?.querySelector('a[href="/profile"]')?.textContent).toContain(
+      'Profile',
+    );
 
     const logoutItem = Array.from(
       document.querySelectorAll<HTMLButtonElement>(

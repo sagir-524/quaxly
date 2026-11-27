@@ -1,16 +1,23 @@
 import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideLogOut } from '@ng-icons/lucide';
+import { lucideLogOut, lucideUserRound } from '@ng-icons/lucide';
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { AuthService } from '../../../../core/services/auth.service';
 
-/** Avatar button opening the account menu: who is signed in, and log out. */
+/** Avatar button opening the account menu: who is signed in, profile, and log out. */
 @Component({
   selector: 'app-user-menu',
-  imports: [HlmAvatarImports, HlmButtonImports, HlmDropdownMenuImports, NgIcon],
-  providers: [provideIcons({ lucideLogOut })],
+  imports: [
+    RouterLink,
+    HlmAvatarImports,
+    HlmButtonImports,
+    HlmDropdownMenuImports,
+    NgIcon,
+  ],
+  providers: [provideIcons({ lucideLogOut, lucideUserRound })],
   templateUrl: './user-menu.html',
   styleUrl: './user-menu.css',
 })
@@ -20,6 +27,10 @@ export class UserMenu {
   protected readonly initials = computed(() =>
     initialsOf(this.auth.user()?.name ?? ''),
   );
+
+  protected logout(): void {
+    this.auth.logout().subscribe();
+  }
 }
 
 /** "Ada Lovelace" → "AL", "ada" → "A", "" → "?". */

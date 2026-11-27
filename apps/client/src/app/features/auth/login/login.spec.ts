@@ -1,4 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
 import { provideRouter, Router } from '@angular/router';
 import type { User } from '@quaxly/shared';
 import { AuthService } from '../../../core/services/auth.service';
@@ -9,13 +11,14 @@ const USER: User = {
   email: 'ada@example.com',
   name: 'Ada',
   isSuperadmin: false,
+  avatarUrl: null,
 };
 
 describe('Login', () => {
   let login: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    login = vi.fn().mockResolvedValue(USER);
+    login = vi.fn().mockReturnValue(of(USER));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -24,10 +27,11 @@ describe('Login', () => {
     });
   });
 
-  async function render(returnUrl?: string) {
+  async function render(returnUrl?: string, reset?: string) {
     const fixture = TestBed.createComponent(Login);
     if (returnUrl !== undefined)
       fixture.componentRef.setInput('returnUrl', returnUrl);
+    if (reset !== undefined) fixture.componentRef.setInput('reset', reset);
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
     const navigate = vi
@@ -108,8 +112,8 @@ describe('Login', () => {
   });
 
   it('disables the button while signing in', async () => {
-    let resolve!: (user: User) => void;
-    login.mockReturnValue(new Promise<User>((r) => (resolve = r)));
+    const response = new Subject<User>();
+    login.mockReturnValue(response);
     const { fixture, host, type, submit } = await render();
     await type('#login-email', 'ada@example.com');
     await type('#login-password', 'secret');
@@ -122,12 +126,13 @@ describe('Login', () => {
     expect(button?.disabled).toBe(true);
     expect(host.querySelector('hlm-spinner')).not.toBeNull();
 
-    resolve(USER);
+    response.next(USER);
+    response.complete();
     await submit();
   });
 
   it('shows an alert when sign-in fails', async () => {
-    login.mockRejectedValue(new Error('boom'));
+    login.mockReturnValue(throwError(() => new Error('boom')));
     const { host, type, submit, navigate } = await render();
     await type('#login-email', 'ada@example.com');
     await type('#login-password', 'secret');
@@ -136,5 +141,25 @@ describe('Login', () => {
       'Something went wrong',
     );
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('says the credentials are wrong on a 401', async () => {
+    login.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401 })),
+    );
+    const { host, type, submit } = await render();
+    await type('#login-email', 'ada@example.com');
+    await type('#login-password', 'wrong');
+    await submit();
+    expect(host.querySelector('[hlmAlert]')?.textContent).toContain(
+      'Invalid email or password.',
+    );
+  });
+
+  it('confirms a password reset', async () => {
+    const { host } = await render(undefined, '1');
+    expect(host.querySelector('[hlmAlert]')?.textContent).toContain(
+      'Your password has been updated',
+    );
   });
 });

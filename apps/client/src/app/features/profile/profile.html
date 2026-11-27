@@ -1,0 +1,378 @@
+<div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+  <header>
+    <h1 class="text-2xl font-semibold tracking-tight">Profile</h1>
+    <p class="text-muted-foreground text-sm">
+      Your personal details, social links and address.
+    </p>
+  </header>
+
+  @if (profile.isLoading()) {
+  <div
+    class="flex flex-col gap-6"
+    aria-busy="true"
+    aria-label="Loading profile"
+  >
+    @for (card of [1, 2, 3]; track card) {
+    <div class="flex flex-col gap-4 rounded-xl border p-6">
+      <hlm-skeleton class="h-5 w-40" />
+      <hlm-skeleton class="h-9 w-full" />
+      <hlm-skeleton class="h-9 w-full" />
+    </div>
+    }
+  </div>
+  } @else if (profile.error()) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <h2 hlmAlertTitle>Couldn't load your profile</h2>
+    <div hlmAlertDescription>
+      <p>Check your connection and try again.</p>
+      <button
+        hlmBtn
+        variant="outline"
+        size="sm"
+        class="mt-2 cursor-pointer"
+        (click)="reload()"
+      >
+        Retry
+      </button>
+    </div>
+  </div>
+  } @else {
+  <form class="flex flex-col gap-6" [formRoot]="profileForm" novalidate>
+    <!-- Personal details -->
+    <section hlmCard aria-labelledby="profile-personal-title">
+      <div hlmCardHeader>
+        <h2
+          hlmCardTitle
+          id="profile-personal-title"
+          class="flex items-center gap-2"
+        >
+          <ng-icon name="lucideIdCard" aria-hidden="true" />
+          Personal details
+        </h2>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-6">
+        <div class="flex items-center gap-4">
+          <hlm-avatar size="lg" class="size-16 text-lg">
+            @if (avatarPreview(); as src) {
+            <img hlmAvatarImage [src]="src" alt="" />
+            }
+            <span hlmAvatarFallback>{{ initials() }}</span>
+          </hlm-avatar>
+          <div hlmField class="flex-1">
+            <label hlmFieldLabel for="profile-avatar">Avatar URL</label>
+            <input
+              hlmInput
+              id="profile-avatar"
+              type="url"
+              inputmode="url"
+              placeholder="https://…"
+              [formField]="profileForm.avatarUrl"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.avatarUrl().errors() | schemaError
+              }}</hlm-field-error
+            >
+          </div>
+        </div>
+
+        <div hlmFieldGroup class="grid gap-4 sm:grid-cols-2">
+          <div hlmField>
+            <label hlmFieldLabel for="profile-name">Name</label>
+            <input
+              hlmInput
+              id="profile-name"
+              autocomplete="name"
+              [formField]="profileForm.name"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.name().errors() | schemaError }}</hlm-field-error
+            >
+          </div>
+
+          <div hlmField>
+            <label hlmFieldLabel for="profile-email">Email</label>
+            <input
+              hlmInput
+              id="profile-email"
+              type="email"
+              readonly
+              aria-describedby="profile-email-help"
+              class="bg-muted/50"
+              [value]="profileForm.email().value()"
+            />
+            <p hlmFieldDescription id="profile-email-help">
+              Your sign-in email can't be changed here.
+            </p>
+          </div>
+
+          <div hlmField>
+            <label hlmFieldLabel for="profile-phone">Phone</label>
+            <input
+              hlmInput
+              id="profile-phone"
+              type="tel"
+              autocomplete="tel"
+              placeholder="+8801712345678"
+              [formField]="profileForm.phone"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.phone().errors() | schemaError }}</hlm-field-error
+            >
+          </div>
+        </div>
+
+        <div hlmField>
+          <div class="flex items-center justify-between gap-2">
+            <label hlmFieldLabel for="profile-bio">Bio</label>
+            <span
+              class="text-muted-foreground text-xs tabular-nums"
+              [class.text-destructive]="bioLength() > bioMaxLength"
+              aria-live="polite"
+              >{{ bioLength() }}/{{ bioMaxLength }}</span
+            >
+          </div>
+          <textarea
+            hlmInput
+            id="profile-bio"
+            rows="4"
+            class="h-auto min-h-24 resize-y py-2"
+            placeholder="A few words about you"
+            [formField]="profileForm.bio"
+          ></textarea>
+          <hlm-field-error validator="standardSchema"
+            >{{ profileForm.bio().errors() | schemaError }}</hlm-field-error
+          >
+        </div>
+      </div>
+    </section>
+
+    <!-- Social links -->
+    <section hlmCard aria-labelledby="profile-social-title">
+      <div hlmCardHeader>
+        <h2
+          hlmCardTitle
+          id="profile-social-title"
+          class="flex items-center gap-2"
+        >
+          <ng-icon name="lucideShare2" aria-hidden="true" />
+          Social links
+        </h2>
+        <p hlmCardDescription>Full profile links starting with https://.</p>
+      </div>
+      <div hlmCardContent>
+        <div hlmFieldGroup class="grid gap-4 sm:grid-cols-2">
+          <div hlmField>
+            <label hlmFieldLabel for="profile-linkedin">LinkedIn</label>
+            <input
+              hlmInput
+              id="profile-linkedin"
+              type="url"
+              inputmode="url"
+              placeholder="https://linkedin.com/in/…"
+              [formField]="profileForm.linkedinUrl"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.linkedinUrl().errors() | schemaError
+              }}</hlm-field-error
+            >
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="profile-x">X</label>
+            <input
+              hlmInput
+              id="profile-x"
+              type="url"
+              inputmode="url"
+              placeholder="https://x.com/…"
+              [formField]="profileForm.xUrl"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.xUrl().errors() | schemaError }}</hlm-field-error
+            >
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="profile-facebook">Facebook</label>
+            <input
+              hlmInput
+              id="profile-facebook"
+              type="url"
+              inputmode="url"
+              placeholder="https://facebook.com/…"
+              [formField]="profileForm.facebookUrl"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.facebookUrl().errors() | schemaError
+              }}</hlm-field-error
+            >
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="profile-instagram">Instagram</label>
+            <input
+              hlmInput
+              id="profile-instagram"
+              type="url"
+              inputmode="url"
+              placeholder="https://instagram.com/…"
+              [formField]="profileForm.instagramUrl"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.instagramUrl().errors() | schemaError
+              }}</hlm-field-error
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Address -->
+    <section hlmCard aria-labelledby="profile-address-title">
+      <div hlmCardHeader>
+        <h2
+          hlmCardTitle
+          id="profile-address-title"
+          class="flex items-center gap-2"
+        >
+          <ng-icon name="lucideMapPin" aria-hidden="true" />
+          Address
+        </h2>
+        <p hlmCardDescription>
+          Optional. Leave every field empty for no address.
+        </p>
+      </div>
+      <div hlmCardContent>
+        <div hlmFieldGroup class="grid gap-4 sm:grid-cols-2">
+          <div hlmField class="sm:col-span-2">
+            <label hlmFieldLabel for="address-line1">Address line 1</label>
+            <input
+              hlmInput
+              id="address-line1"
+              autocomplete="address-line1"
+              [formField]="profileForm.address.line1"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.address.line1().errors() | schemaError
+              }}</hlm-field-error
+            >
+          </div>
+          <div hlmField class="sm:col-span-2">
+            <label hlmFieldLabel for="address-line2"
+              >Address line 2
+              <span class="text-muted-foreground font-normal"
+                >(optional)</span
+              ></label
+            >
+            <input
+              hlmInput
+              id="address-line2"
+              autocomplete="address-line2"
+              [formField]="profileForm.address.line2"
+            />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="address-city">City</label>
+            <input
+              hlmInput
+              id="address-city"
+              autocomplete="address-level2"
+              [formField]="profileForm.address.city"
+            />
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.address.city().errors() | schemaError
+              }}</hlm-field-error
+            >
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="address-state"
+              >State / region
+              <span class="text-muted-foreground font-normal"
+                >(optional)</span
+              ></label
+            >
+            <input
+              hlmInput
+              id="address-state"
+              autocomplete="address-level1"
+              [formField]="profileForm.address.state"
+            />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="address-postal"
+              >Postal code
+              <span class="text-muted-foreground font-normal"
+                >(optional)</span
+              ></label
+            >
+            <input
+              hlmInput
+              id="address-postal"
+              autocomplete="postal-code"
+              [formField]="profileForm.address.postalCode"
+            />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="address-country">Country code</label>
+            <input
+              hlmInput
+              id="address-country"
+              autocomplete="country"
+              placeholder="BD"
+              class="uppercase"
+              aria-describedby="address-country-help"
+              [formField]="profileForm.address.country"
+            />
+            <p hlmFieldDescription id="address-country-help">
+              Two letters, e.g. BD, US, GB.
+            </p>
+            <hlm-field-error validator="standardSchema"
+              >{{ profileForm.address.country().errors() | schemaError
+              }}</hlm-field-error
+            >
+          </div>
+        </div>
+      </div>
+      @if (hasAddress()) {
+      <div hlmCardFooter>
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="text-destructive cursor-pointer"
+          (click)="clearAddress()"
+        >
+          Clear address
+        </button>
+      </div>
+      }
+    </section>
+
+    <div class="flex flex-col gap-3" aria-live="polite">
+      @if (error(); as message) {
+      <div hlmAlert variant="destructive">
+        <ng-icon name="lucideCircleAlert" />
+        <p hlmAlertDescription>{{ message }}</p>
+      </div>
+      } @if (saved()) {
+      <div hlmAlert>
+        <ng-icon name="lucideCircleCheck" />
+        <p hlmAlertDescription>Profile saved.</p>
+      </div>
+      }
+    </div>
+
+    <div class="flex justify-end">
+      <button
+        hlmBtn
+        type="submit"
+        class="cursor-pointer"
+        [disabled]="profileForm().submitting()"
+      >
+        @if (profileForm().submitting()) {
+        <hlm-spinner aria-label="Saving profile" />
+        } Save changes
+      </button>
+    </div>
+  </form>
+  }
+</div>

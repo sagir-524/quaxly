@@ -1,20 +1,33 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { AcceptInvite } from './accept-invite';
 
 const TOKEN = 'a'.repeat(32);
 const GOOD_PASSWORD = 'correct horse battery';
+const PREVIEW = {
+  email: 'ada@example.com',
+  name: 'Ada',
+  invitedBy: 'Grace',
+  expiresAt: '2030-01-01T00:00:00.000Z',
+};
 
 describe('AcceptInvite', () => {
   let acceptInvitation: ReturnType<typeof vi.fn>;
+  let verifyInvitation: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    acceptInvitation = vi.fn().mockResolvedValue({});
+    acceptInvitation = vi.fn().mockReturnValue(of({}));
+    verifyInvitation = vi.fn().mockReturnValue(of(PREVIEW));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { acceptInvitation } },
+        {
+          provide: AuthService,
+          useValue: { acceptInvitation, verifyInvitation },
+        },
       ],
     });
   });
@@ -45,28 +58,45 @@ describe('AcceptInvite', () => {
       Array.from(host.querySelectorAll('hlm-field-error:not([hidden])')).map(
         (el) => el.textContent?.trim(),
       );
+    const fill = async (name: string, password: string, confirm = password) => {
+      await type('#invite-name', name);
+      await type('#invite-password', password);
+      await type('#invite-confirm', confirm);
+    };
 
-    return { host, navigate, type, submit, visibleErrors };
+    return { host, navigate, type, submit, visibleErrors, fill };
   }
 
   it('shows the invalid-link state without a token', async () => {
     const { host } = await render();
     expect(host.querySelector('form')).toBeNull();
     expect(host.textContent).toContain('Invitation link not valid');
-    expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(verifyInvitation).not.toHaveBeenCalled();
   });
 
-  it('shows the form with a token', async () => {
+  it('shows the invalid-link state when the API says 404', async () => {
+    verifyInvitation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
     const { host } = await render(TOKEN);
-    expect(host.querySelector('form')).not.toBeNull();
-    expect(host.textContent).toContain('At least 12 characters');
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.textContent).toContain('Invitation link not valid');
   });
 
-  it('requires every field', async () => {
+  it('shows who invited them and pre-fills the suggested name', async () => {
+    const { host } = await render(TOKEN);
+    expect(verifyInvitation).toHaveBeenCalledWith(TOKEN);
+    expect(host.textContent).toContain('Grace invited');
+    expect(host.textContent).toContain('ada@example.com');
+    expect(host.querySelector<HTMLInputElement>('#invite-name')?.value).toBe(
+      'Ada',
+    );
+  });
+
+  it('requires a password and its confirmation', async () => {
     const { submit, visibleErrors } = await render(TOKEN);
     await submit();
     expect(visibleErrors()).toEqual([
-      'Enter your name.',
       'Enter a password.',
       'Confirm your password.',
     ]);
@@ -74,29 +104,23 @@ describe('AcceptInvite', () => {
   });
 
   it('rejects a short password', async () => {
-    const { type, submit, visibleErrors } = await render(TOKEN);
-    await type('#invite-name', 'Ada');
-    await type('#invite-password', 'short');
-    await type('#invite-confirm', 'short');
+    const { fill, submit, visibleErrors } = await render(TOKEN);
+    await fill('Ada', 'short');
     await submit();
     expect(visibleErrors()).toEqual(['Use at least 12 characters.']);
   });
 
   it('rejects mismatched passwords', async () => {
-    const { type, submit, visibleErrors } = await render(TOKEN);
-    await type('#invite-name', 'Ada');
-    await type('#invite-password', GOOD_PASSWORD);
-    await type('#invite-confirm', GOOD_PASSWORD + '!');
+    const { fill, submit, visibleErrors } = await render(TOKEN);
+    await fill('Ada', GOOD_PASSWORD, GOOD_PASSWORD + '!');
     await submit();
     expect(visibleErrors()).toEqual(["The passwords don't match."]);
     expect(acceptInvitation).not.toHaveBeenCalled();
   });
 
   it('accepts the invitation and goes to the dashboard', async () => {
-    const { type, submit, navigate } = await render(TOKEN);
-    await type('#invite-name', '  Ada Lovelace ');
-    await type('#invite-password', GOOD_PASSWORD);
-    await type('#invite-confirm', GOOD_PASSWORD);
+    const { fill, submit, navigate } = await render(TOKEN);
+    await fill('  Ada Lovelace ', GOOD_PASSWORD);
     await submit();
     expect(acceptInvitation).toHaveBeenCalledWith({
       token: TOKEN,
@@ -104,5 +128,28 @@ describe('AcceptInvite', () => {
       password: GOOD_PASSWORD,
     });
     expect(navigate).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('suggests signing in when the account already exists (409)', async () => {
+    acceptInvitation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+    const { host, fill, submit, navigate } = await render(TOKEN);
+    await fill('Ada', GOOD_PASSWORD);
+    await submit();
+    expect(host.textContent).toContain(
+      'An account with this email already exists',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('switches to the invalid state when accepting returns 404', async () => {
+    acceptInvitation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    const { host, fill, submit } = await render(TOKEN);
+    await fill('Ada', GOOD_PASSWORD);
+    await submit();
+    expect(host.textContent).toContain('Invitation link not valid');
   });
 });

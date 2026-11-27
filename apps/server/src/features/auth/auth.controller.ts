@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -13,18 +14,28 @@ import {
   ApiBody,
   ApiCookieAuth,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import { AuthCookiesService } from './auth-cookies.service';
-import { LoginDto, toUserDto, UserDto } from './auth.dto';
+import { ReqId } from '../../core/logging';
+import {
+  ForgotPasswordDto,
+  LoginDto,
+  ResetPasswordDto,
+  toUserDto,
+  UserDto,
+  VerifyPasswordResetDto,
+} from './auth.dto';
 import { AuthService } from './auth.service';
 import { type AuthUser, REFRESH_COOKIE } from './auth.types';
 import { CurrentUser } from './current-user.decorator';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { LocalAuthGuard } from './guards/local-auth.guard';
+import { PasswordResetService } from './password-reset.service';
 import { Public } from './public.decorator';
 
 @ApiTags('auth')
@@ -33,6 +44,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly cookies: AuthCookiesService,
+    private readonly passwordReset: PasswordResetService,
   ) {}
 
   @Public()
@@ -104,5 +116,45 @@ export class AuthController {
     const user = await this.auth.findActiveUser(current.id);
     if (!user) throw new UnauthorizedException();
     return toUserDto(user);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description:
+      'If the email belongs to an active account, a reset link is emailed. Same response either way.',
+  })
+  forgotPassword(
+    @Body() body: ForgotPasswordDto,
+    @ReqId() reqId?: string,
+  ): Promise<void> {
+    return this.passwordReset.request(body.email, reqId);
+  }
+
+  /** POST (token in the body) so the token never lands in URLs or access logs. */
+  @Public()
+  @Post('reset-password/verify')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The reset link is valid' })
+  @ApiNotFoundResponse({ description: 'Invalid, used or expired' })
+  verifyPasswordReset(@Body() body: VerifyPasswordResetDto): Promise<void> {
+    return this.passwordReset.verify(body.token);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description:
+      'Password changed; every session of the user is revoked and auth cookies are cleared',
+  })
+  @ApiNotFoundResponse({ description: 'Invalid, used or expired' })
+  async resetPassword(
+    @Body() body: ResetPasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.passwordReset.reset(body.token, body.password);
+    this.cookies.clear(res);
   }
 }
