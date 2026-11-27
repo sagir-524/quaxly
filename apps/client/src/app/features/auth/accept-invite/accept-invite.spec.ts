@@ -17,16 +17,18 @@ const PREVIEW = {
 describe('AcceptInvite', () => {
   let acceptInvitation: ReturnType<typeof vi.fn>;
   let verifyInvitation: ReturnType<typeof vi.fn>;
+  let declineInvitation: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     acceptInvitation = vi.fn().mockReturnValue(of({}));
     verifyInvitation = vi.fn().mockReturnValue(of(PREVIEW));
+    declineInvitation = vi.fn().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         {
           provide: AuthService,
-          useValue: { acceptInvitation, verifyInvitation },
+          useValue: { acceptInvitation, verifyInvitation, declineInvitation },
         },
       ],
     });
@@ -64,7 +66,16 @@ describe('AcceptInvite', () => {
       await type('#invite-confirm', confirm);
     };
 
-    return { host, navigate, type, submit, visibleErrors, fill };
+    const decline = async () => {
+      const button = Array.from(host.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Decline invitation'),
+      );
+      if (!button) throw new Error('No decline button');
+      button.click();
+      await fixture.whenStable();
+    };
+
+    return { host, navigate, type, submit, visibleErrors, fill, decline };
   }
 
   it('shows the invalid-link state without a token', async () => {
@@ -150,6 +161,25 @@ describe('AcceptInvite', () => {
     const { host, fill, submit } = await render(TOKEN);
     await fill('Ada', GOOD_PASSWORD);
     await submit();
+    expect(host.textContent).toContain('Invitation link not valid');
+  });
+
+  it('declines the invitation and confirms the inviter was told', async () => {
+    const { host, decline, navigate } = await render(TOKEN);
+    await decline();
+    expect(declineInvitation).toHaveBeenCalledWith(TOKEN);
+    expect(acceptInvitation).not.toHaveBeenCalled();
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.textContent).toContain("You declined Grace's invitation.");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('switches to the invalid state when declining returns 404', async () => {
+    declineInvitation.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    const { host, decline } = await render(TOKEN);
+    await decline();
     expect(host.textContent).toContain('Invitation link not valid');
   });
 });

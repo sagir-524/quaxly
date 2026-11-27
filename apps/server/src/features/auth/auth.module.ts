@@ -41,6 +41,6 @@ import { TokenService } from './token.service';
     JwtRefreshGuard,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
-  exports: [AuthService, AuthCookiesService],
+  exports: [AuthService, AuthCookiesService, TokenService],
 })
 export class AuthModule {}

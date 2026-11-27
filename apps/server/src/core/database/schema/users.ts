@@ -8,6 +8,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { id, timestamps } from './_columns';
 import { invitations } from './invitations';
+import { notifications } from './notifications';
 import { profiles } from './profiles';
 
 export const users = pgTable(
@@ -35,6 +36,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   sentInvitations: many(invitations, { relationName: 'invitedBy' }),
   acceptedInvitations: many(invitations, { relationName: 'acceptedBy' }),
   revokedInvitations: many(invitations, { relationName: 'revokedBy' }),
+  notifications: many(notifications),
 }));
 
 export type User = typeof users.$inferSelect;

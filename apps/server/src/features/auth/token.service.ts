@@ -59,6 +59,32 @@ export class TokenService {
     return this.config.get('JWT_REFRESH_TTL_SECONDS');
   }
 
+  /**
+   * Verifies an access token outside of an HTTP request (e.g. a WebSocket handshake),
+   * with the same rules as the `jwt` Passport strategy. Returns null when invalid.
+   */
+  async verifyAccessToken(
+    token: string | undefined,
+  ): Promise<(AuthUser & { expiresAt: Date }) | null> {
+    if (!token) return null;
+    try {
+      const payload = await this.jwt.verifyAsync<
+        AccessTokenPayload & { exp: number }
+      >(token, {
+        secret: this.config.get('JWT_ACCESS_SECRET'),
+        algorithms: ['HS256'],
+      });
+      if (payload.typ !== 'access') return null;
+      return {
+        id: payload.sub,
+        isSuperadmin: payload.sa,
+        expiresAt: new Date(payload.exp * 1000),
+      };
+    } catch {
+      return null;
+    }
+  }
+
   /** Starts a new session for a freshly authenticated user. */
   async issueSession(user: AuthUser): Promise<TokenPair> {
     const fid = randomUUID();

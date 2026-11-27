@@ -7,6 +7,7 @@ import { DatabaseModule } from '../core/database';
 import { HealthModule } from '../features/health/health.module';
 import { InvitationsModule } from '../features/invitations/invitations.module';
 import { LoggingModule } from '../core/logging';
+import { NotificationsModule } from '../features/notifications';
 import { MailModule } from '../core/mail';
 import { ProfileModule } from '../features/profile/profile.module';
 import { QueueModule } from '../core/queue';
@@ -27,6 +28,7 @@ import { ZodSerializationExceptionFilter } from './zod-serialization-exception.f
     // features
     AuthModule,
     InvitationsModule,
+    NotificationsModule,
     ProfileModule,
     HealthModule,
   ],

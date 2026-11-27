@@ -99,15 +99,19 @@
     "@nestjs/mail": "^0.0.2",
     "@nestjs/passport": "^12.0.2",
     "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/platform-socket.io": "^11.2.12",
     "@nestjs/swagger": "^11.4.8",
+    "@nestjs/websockets": "^11.2.12",
     "@ng-icons/core": "^32.2.0",
     "@ng-icons/lucide": "^32.2.0",
     "@node-rs/argon2": "^2.2.2",
     "@scalar/nestjs-api-reference": "^1.2.42",
+    "@socket.io/redis-adapter": "^8.3.0",
     "@spartan-ng/brain": "^1.10.1",
     "bullmq": "^6.7.10",
     "class-variance-authority": "^0.7.0",
     "cn": "^0.5.2",
+    "cookie": "^1.1.1",
     "cookie-parser": "^1.4.7",
     "drizzle-orm": "^0.45.4",
     "express": "^4.21.2",
@@ -123,6 +127,8 @@
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "~7.8.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "zod": "^4.6.7"
   }
 }

@@ -39,11 +39,12 @@ interface AcceptInviteModel {
   confirmPassword: string;
 }
 
-type InviteState = 'checking' | 'valid' | 'invalid';
+type InviteState = 'checking' | 'valid' | 'invalid' | 'declined';
 
 /**
  * Landing page for invitation emails (`/accept-invite?token=…`). Verifies the
- * token to show who invited them, then the invitee picks a name and password.
+ * token to show who invited them, then the invitee picks a name and password,
+ * or declines (the inviter is notified either way).
  */
 @Component({
   selector: 'app-accept-invite',
@@ -80,10 +81,13 @@ export class AcceptInvite {
   protected readonly preview = computed(() =>
     this.invitation.hasValue() ? this.invitation.value() : null,
   );
-  /** Set when accepting reveals the invitation is no longer valid. */
+  /** Set when accepting or declining reveals the invitation is no longer valid. */
   private readonly invalidOnSubmit = signal(false);
+  private readonly declined = signal(false);
+  protected readonly declining = signal(false);
 
   protected readonly state = computed<InviteState>(() => {
+    if (this.declined()) return 'declined';
     if (!this.token() || this.invalidOnSubmit()) return 'invalid';
     if (this.invitation.isLoading()) return 'checking';
     // Only a definite "no" hides the form; on network errors let them try.
@@ -118,6 +122,25 @@ export class AcceptInvite {
         this.model.update((m) => ({ ...m, name: suggested }));
       }
     });
+  }
+
+  protected async decline(): Promise<void> {
+    const token = this.token();
+    if (!token || this.declining()) return;
+    this.error.set(null);
+    this.declining.set(true);
+    try {
+      await firstValueFrom(this.auth.declineInvitation(token));
+      this.declined.set(true);
+    } catch (err) {
+      if (httpStatus(err) === 404) {
+        this.invalidOnSubmit.set(true);
+      } else {
+        this.error.set('Something went wrong. Please try again.');
+      }
+    } finally {
+      this.declining.set(false);
+    }
   }
 
   private async accept(): Promise<undefined> {

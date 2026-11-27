@@ -3,6 +3,8 @@
   variant="ghost"
   size="icon"
   class="relative"
+  align="end"
+  [hlmDropdownMenuTrigger]="menu"
   [attr.aria-label]="label()"
 >
   <ng-icon name="lucideBell" />
@@ -16,3 +18,46 @@
   </span>
   }
 </button>
+
+<ng-template #menu>
+  <hlm-dropdown-menu class="w-80">
+    <hlm-dropdown-menu-label>Notifications</hlm-dropdown-menu-label>
+    <hlm-dropdown-menu-separator />
+    @for (n of items(); track n.id) {
+    <button
+      hlmDropdownMenuItem
+      class="items-start gap-3"
+      (triggered)="markRead(n)"
+    >
+      <span
+        class="mt-1.5 size-2 shrink-0 rounded-full"
+        [class.bg-primary]="!n.readAt"
+        aria-hidden="true"
+      ></span>
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="text-sm" [class.font-medium]="!n.readAt">
+          @if (!n.readAt) {
+          <span class="sr-only">Unread: </span>
+          } {{ n.message }}
+        </span>
+        <time
+          class="text-muted-foreground text-xs"
+          [attr.datetime]="n.createdAt"
+        >
+          {{ n.createdAt | date: 'MMM d, h:mm a' }}
+        </time>
+      </span>
+    </button>
+    } @empty {
+    <p class="text-muted-foreground px-2 py-6 text-center text-sm">
+      You're all caught up.
+    </p>
+    } @if (count() > 0) {
+    <hlm-dropdown-menu-separator />
+    <button hlmDropdownMenuItem (triggered)="markAllRead()">
+      <ng-icon name="lucideCheckCheck" />
+      Mark all as read
+    </button>
+    }
+  </hlm-dropdown-menu>
+</ng-template>

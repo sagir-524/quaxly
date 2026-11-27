@@ -1,6 +1,7 @@
 import {
   acceptInvitationRequestSchema,
   createInvitationRequestSchema,
+  declineInvitationRequestSchema,
   invitationListSchema,
   invitationPreviewSchema,
   invitationSchema,
@@ -21,6 +22,9 @@ export class VerifyInvitationDto extends createZodDto(
 ) {}
 export class AcceptInvitationDto extends createZodDto(
   acceptInvitationRequestSchema,
+) {}
+export class DeclineInvitationDto extends createZodDto(
+  declineInvitationRequestSchema,
 ) {}
 export class InvitationDto extends createZodDto(invitationSchema) {}
 export class InvitationListDto extends createZodDto(invitationListSchema) {}

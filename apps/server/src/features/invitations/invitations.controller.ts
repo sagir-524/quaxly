@@ -33,6 +33,7 @@ import { ReqId } from '../../core/logging';
 import {
   AcceptInvitationDto,
   CreateInvitationDto,
+  DeclineInvitationDto,
   InvitationDto,
   InvitationListDto,
   InvitationPreviewDto,
@@ -106,12 +107,23 @@ export class InvitationsController {
     return toUserDto(user);
   }
 
+  @Public()
+  @Post('decline')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description: 'Invitation declined; the inviter is notified',
+  })
+  @ApiNotFoundResponse({ description: 'Invalid, used, revoked or expired' })
+  decline(@Body() body: DeclineInvitationDto) {
+    return this.invitations.decline(body.token);
+  }
+
   @Delete(':id')
   @ApiCookieAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Invitation revoked' })
   @ApiNotFoundResponse()
-  @ApiConflictResponse({ description: 'Already accepted or revoked' })
+  @ApiConflictResponse({ description: 'Already accepted, declined or revoked' })
   revoke(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,

@@ -84,19 +84,42 @@
     </div>
   </div>
 
-  <div hlmCardFooter>
+  <div hlmCardFooter class="flex-col gap-2">
     <button
       hlmBtn
       type="submit"
       class="w-full cursor-pointer"
-      [disabled]="inviteForm().submitting()"
+      [disabled]="inviteForm().submitting() || declining()"
     >
       @if (inviteForm().submitting()) {
       <hlm-spinner aria-label="Creating your account" />
       } Create account
     </button>
+    <button
+      hlmBtn
+      type="button"
+      variant="ghost"
+      class="w-full cursor-pointer"
+      [disabled]="inviteForm().submitting() || declining()"
+      (click)="decline()"
+    >
+      @if (declining()) {
+      <hlm-spinner aria-label="Declining the invitation" />
+      } Decline invitation
+    </button>
   </div>
 </form>
+} @case ('declined') {
+<section hlmCard>
+  <div hlmCardHeader>
+    <h1 hlmCardTitle>Invitation declined</h1>
+    @let inviter = preview()?.invitedBy;
+    <p hlmCardDescription role="status">
+      @if (inviter) { You declined {{ inviter }}'s invitation. } @else { You
+      declined the invitation. } We've let them know.
+    </p>
+  </div>
+</section>
 } @case ('invalid') {
 <section hlmCard>
   <div hlmCardHeader>

@@ -4,7 +4,10 @@ import cookieParser from 'cookie-parser';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app/app.module';
 import { AppConfigService } from './core/config';
+import { RedisIoAdapter } from './core/realtime';
+import { REDIS } from './core/redis';
 import { OPENAPI_DOCS_PATH, setupOpenApi } from './openapi';
+import { REALTIME_PATH } from '@quaxly/shared';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -15,6 +18,11 @@ async function bootstrap() {
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
   app.enableShutdownHooks();
+
+  // Socket.IO over Redis pub/sub, so realtime events reach clients on any instance.
+  const wsAdapter = new RedisIoAdapter(app, { path: REALTIME_PATH });
+  await wsAdapter.connectToRedis(app.get(REDIS));
+  app.useWebSocketAdapter(wsAdapter);
 
   if (config.get('OPENAPI_ENABLED')) {
     setupOpenApi(app);

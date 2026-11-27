@@ -111,6 +111,11 @@ export class AuthService {
       .pipe(tap((user) => this.session.set(user)));
   }
 
+  /** Turns the invitation down; the inviter is notified. 404: no longer valid. */
+  declineInvitation(token: string): Observable<void> {
+    return this.http.post<void>(`${API}/invitations/decline`, { token });
+  }
+
   /** Succeeds whether or not the email has an account. */
   forgotPassword(body: ForgotPasswordRequest): Observable<void> {
     return this.http.post<void>(`${API}/auth/forgot-password`, body);

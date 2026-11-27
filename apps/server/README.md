@@ -162,7 +162,7 @@ apps/server/
 ├── drizzle.config.ts         # drizzle-kit config
 ├── Dockerfile
 └── src/
-    ├── main.ts               # bootstrap: logger, cookie parser, /api prefix, OpenAPI
+    ├── main.ts               # bootstrap: logger, cookie parser, /api prefix, OpenAPI, Socket.IO adapter
     ├── openapi.ts
     ├── app/                  # root AppModule, global pipes/interceptors/filters
     ├── core/                 # reusable infrastructure, no business logic
@@ -171,11 +171,14 @@ apps/server/
     │   ├── redis/            #   shared ioredis client (@InjectRedis)
     │   ├── queue/            #   BullMQ connection
     │   ├── mail/             #   queued email (@nestjs/mail + BullMQ)
+    │   ├── realtime/         #   Socket.IO adapter over Redis pub/sub (multi-instance)
     │   ├── logging/          #   pino structured logs + request ID
     │   └── crypto/           #   password hashing (argon2id)
     └── features/             # business features
         ├── auth/             #   login, refresh, logout, me (Passport)
-        ├── invitations/      #   invite, verify, accept, list, revoke
+        ├── invitations/      #   invite, verify, accept, decline, list, revoke
+        ├── notifications/    #   stored notifications + live push
+        ├── realtime/         #   authenticated Socket.IO gateway, RealtimeService
         └── health/
 ```
 
@@ -236,20 +239,43 @@ Login is safe against user enumeration: the error is always "Invalid email or pa
 
 ## Invitations
 
-| Endpoint                       | Auth   | Description                                                                |
-| ------------------------------ | ------ | -------------------------------------------------------------------------- |
-| `POST /api/invitations`        | user   | `{ email, name? }`. Creates the invitation and queues the email            |
-| `GET /api/invitations?status=` | user   | List, optionally filtered by `pending`, `accepted`, `revoked` or `expired` |
-| `DELETE /api/invitations/:id`  | user   | Revoke an open invitation                                                  |
-| `POST /api/invitations/verify` | public | `{ token }`. Says who the invitation is for, for the accept page           |
-| `POST /api/invitations/accept` | public | `{ token, name, password }`. Creates the account and logs the user in      |
+| Endpoint                        | Auth   | Description                                                                 |
+| ------------------------------- | ------ | --------------------------------------------------------------------------- |
+| `POST /api/invitations`         | user   | `{ email, name? }`. Creates the invitation and queues the email             |
+| `GET /api/invitations?status=`  | user   | List, filtered by `pending`, `accepted`, `declined`, `revoked` or `expired` |
+| `DELETE /api/invitations/:id`   | user   | Revoke an open invitation                                                   |
+| `POST /api/invitations/verify`  | public | `{ token }`. Says who the invitation is for, for the accept page            |
+| `POST /api/invitations/accept`  | public | `{ token, name, password }`. Creates the account and logs the user in       |
+| `POST /api/invitations/decline` | public | `{ token }`. Turns the invitation down                                      |
 
 - Any logged-in user can invite. There are no roles yet; the seeded user has `isSuperadmin`.
 - Inviting an email that already has an account returns 409. A new invitation to the same email revokes the earlier open one.
 - **The person accepting always chooses their own password** (at least 12 characters). The inviter never sets or sees it.
 - Tokens are 256-bit random strings. Only a SHA-256 hash is stored. Tokens are sent in request bodies, never in API URLs, so they don't end up in access logs.
-- Each invitation keeps an audit trail: `invitedBy`, `acceptedBy` (the user account it created) and `revokedBy`, each with a timestamp.
+- Each invitation keeps an audit trail: `invitedBy`, `acceptedBy` (the user account it created), `declinedAt` and `revokedBy`, each with a timestamp. Accepted, declined and revoked are final and mutually exclusive (a DB check enforces it).
+- When the invitee accepts or declines, the inviter gets a [notification](#notifications-and-realtime).
 - The email links to `${APP_URL}/accept-invite?token=…`, which is a client page.
+
+## Notifications and realtime
+
+| Endpoint                           | Auth | Description                                         |
+| ---------------------------------- | ---- | --------------------------------------------------- |
+| `GET /api/notifications`           | user | The 20 most recent, plus the total unread count     |
+| `POST /api/notifications/:id/read` | user | Mark one as read (idempotent)                       |
+| `POST /api/notifications/read-all` | user | Mark all as read                                    |
+| Socket.IO at `/api/realtime`       | user | Live push: `notification:new`, `notifications:read` |
+
+Notifications are **stored first, pushed second**:
+
+1. The notification row is inserted **in the same transaction** as the event (e.g. the accept). It exists exactly when the event committed.
+2. **After commit**, it is pushed to the room `user:{recipientId}`, which every socket of that user joins. A failed push is only logged.
+3. Clients re-read `GET /api/notifications` on every socket (re)connect, so a push missed while offline, during a reconnect or because of a crash between commit and push still shows up.
+
+Concurrent accept / decline / revoke of the same invitation can't both win, on any instance: accept locks the row (`SELECT … FOR UPDATE`), and decline and revoke are single conditional `UPDATE … WHERE <still open>` statements. Only the winner writes a notification.
+
+**Multiple instances or cluster workers.** Socket.IO uses `@socket.io/redis-adapter` (core/realtime): a broadcast on one instance goes through Redis pub/sub to the sockets on all the others. The transport is **websocket only** on both ends, so the load balancer needs no sticky sessions. It does have to pass WebSocket upgrades for `/api/realtime` (`proxy_set_header Upgrade` / `Connection` in nginx).
+
+**Auth.** The handshake is authenticated with the access-token cookie (it's under `/api`). Access tokens are stateless, so the server closes a socket when its token expires. The client then reconnects, refreshing the session first if the server rejects the handshake.
 
 ## Email
 
@@ -367,6 +393,7 @@ With `NODE_ENV=production`, cookies are `Secure` by default, so they only work o
 - `APP_URL` set to the real client URL; real `SMTP_URL` and `MAIL_FROM` values.
 - Serve the client and the API from the **same site**, for example `app.example.com` with `/api` routed to this server by a reverse proxy. `SameSite=Strict` cookies aren't sent across sites.
 - Redis with persistence and `maxmemory-policy noeviction`. BullMQ requires that policy, and it stops sessions being evicted.
+- The reverse proxy must forward WebSocket upgrades on `/api/realtime`. No sticky sessions are needed when running several instances.
 - Consider setting `OPENAPI_ENABLED=false`.
 
 ## Troubleshooting

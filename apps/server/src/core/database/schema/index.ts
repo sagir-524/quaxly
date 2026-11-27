@@ -3,5 +3,6 @@
 // Primary keys: always `id()` from ./_columns (UUIDv7) — see .claude/rules/database.md.
 export * from './users';
 export * from './invitations';
+export * from './notifications';
 export * from './addresses';
 export * from './profiles';

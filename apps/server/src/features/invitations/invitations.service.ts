@@ -10,6 +10,10 @@ import { AppConfigService } from '../../core/config';
 import { Database, InjectDb } from '../../core/database';
 import { invitations, User, users } from '../../core/database/schema';
 import { MailService } from '../../core/mail';
+import {
+  type CreatedNotification,
+  NotificationsService,
+} from '../notifications';
 import { InvitationMail } from './invitation.mail';
 import type {
   Invitation,
@@ -29,6 +33,7 @@ export class InvitationsService {
     @InjectDb() private readonly db: Database,
     private readonly config: AppConfigService,
     private readonly mail: MailService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(
@@ -140,7 +145,10 @@ export class InvitationsService {
     };
   }
 
-  /** Creates the invitee's account with the password *they* chose, and records who accepted. */
+  /**
+   * Creates the invitee's account with the password *they* chose, records who accepted,
+   * and notifies the inviter.
+   */
   async accept(input: {
     token: string;
     name: string;
@@ -149,8 +157,13 @@ export class InvitationsService {
     const passwordHash = await hashPassword(input.password);
     const tokenHash = hashToken(input.token);
 
+    let result: {
+      user: User;
+      invitationId: string;
+      notification: CreatedNotification;
+    };
     try {
-      return await this.db.transaction(async (tx) => {
+      result = await this.db.transaction(async (tx) => {
         // Lock the row so the same token can't be accepted twice concurrently.
         const [invitation] = await tx
           .select()
@@ -160,6 +173,7 @@ export class InvitationsService {
         if (
           !invitation ||
           invitation.acceptedAt ||
+          invitation.declinedAt ||
           invitation.revokedAt ||
           invitation.expiresAt <= new Date()
         ) {
@@ -180,11 +194,17 @@ export class InvitationsService {
           .set({ acceptedAt: new Date(), acceptedById: user.id })
           .where(eq(invitations.id, invitation.id));
 
-        this.logger.log(
-          { invitationId: invitation.id, userId: user.id },
-          'Invitation accepted',
-        );
-        return user;
+        // Same transaction: the notification exists if and only if the accept committed.
+        const notification = await this.notifications.create(tx, {
+          recipientId: invitation.invitedById,
+          type: 'invitation.accepted',
+          data: {
+            invitationId: invitation.id,
+            email: invitation.email,
+            name: user.name,
+          },
+        });
+        return { user, invitationId: invitation.id, notification };
       });
     } catch (err) {
       if (isUniqueViolation(err)) {
@@ -192,6 +212,57 @@ export class InvitationsService {
       }
       throw err;
     }
+
+    // Push only after commit.
+    this.notifications.publish(result.notification);
+    this.logger.log(
+      { invitationId: result.invitationId, userId: result.user.id },
+      'Invitation accepted',
+    );
+    return result.user;
+  }
+
+  /**
+   * The invitee turns the invitation down (no account involved) and the inviter is
+   * notified. A single conditional UPDATE makes this race-safe against a concurrent
+   * accept, decline or revoke of the same invitation, on any instance: only one of
+   * them changes the row, the others find it no longer open.
+   */
+  async decline(token: string): Promise<void> {
+    const { invitationId, notification } = await this.db.transaction(
+      async (tx) => {
+        const [invitation] = await tx
+          .update(invitations)
+          .set({ declinedAt: new Date() })
+          .where(
+            and(
+              eq(invitations.tokenHash, hashToken(token)),
+              statusFilter('pending'),
+            ),
+          )
+          .returning({
+            id: invitations.id,
+            email: invitations.email,
+            name: invitations.name,
+            invitedById: invitations.invitedById,
+          });
+        if (!invitation) throw new NotFoundException(INVALID_INVITATION);
+
+        const notification = await this.notifications.create(tx, {
+          recipientId: invitation.invitedById,
+          type: 'invitation.declined',
+          data: {
+            invitationId: invitation.id,
+            email: invitation.email,
+            name: invitation.name,
+          },
+        });
+        return { invitationId: invitation.id, notification };
+      },
+    );
+
+    this.notifications.publish(notification);
+    this.logger.log({ invitationId }, 'Invitation declined');
   }
 
   async revoke(id: string, revokedById: string): Promise<void> {
@@ -207,7 +278,7 @@ export class InvitationsService {
       });
       if (!exists) throw new NotFoundException('Invitation not found');
       throw new ConflictException(
-        'Invitation has already been accepted or revoked',
+        'Invitation has already been accepted, declined or revoked',
       );
     }
     this.logger.log({ invitationId: id, revokedById }, 'Invitation revoked');
@@ -217,9 +288,13 @@ export class InvitationsService {
 const sameEmail = (email: string) =>
   sql`lower(${invitations.email}) = ${email}`;
 
-/** Neither accepted nor revoked (may be expired). */
+/** Not accepted, declined or revoked (may be expired). */
 const isOpen = () =>
-  and(isNull(invitations.acceptedAt), isNull(invitations.revokedAt));
+  and(
+    isNull(invitations.acceptedAt),
+    isNull(invitations.declinedAt),
+    isNull(invitations.revokedAt),
+  );
 
 function statusFilter(status: InvitationStatus): SQL | undefined {
   const now = new Date();
@@ -230,6 +305,8 @@ function statusFilter(status: InvitationStatus): SQL | undefined {
       return and(isOpen(), lte(invitations.expiresAt, now));
     case 'accepted':
       return sql`${invitations.acceptedAt} is not null`;
+    case 'declined':
+      return sql`${invitations.declinedAt} is not null`;
     case 'revoked':
       return sql`${invitations.revokedAt} is not null`;
   }
@@ -237,10 +314,12 @@ function statusFilter(status: InvitationStatus): SQL | undefined {
 
 function statusOf(row: {
   acceptedAt: Date | null;
+  declinedAt: Date | null;
   revokedAt: Date | null;
   expiresAt: Date;
 }): InvitationStatus {
   if (row.acceptedAt) return 'accepted';
+  if (row.declinedAt) return 'declined';
   if (row.revokedAt) return 'revoked';
   return row.expiresAt <= new Date() ? 'expired' : 'pending';
 }
@@ -252,6 +331,7 @@ function toInvitation(row: {
   expiresAt: Date;
   createdAt: Date;
   acceptedAt: Date | null;
+  declinedAt: Date | null;
   revokedAt: Date | null;
   invitedBy: UserRef;
   acceptedBy: UserRef | null;
@@ -267,6 +347,7 @@ function toInvitation(row: {
     invitedBy: row.invitedBy,
     acceptedBy: row.acceptedBy,
     acceptedAt: row.acceptedAt?.toISOString() ?? null,
+    declinedAt: row.declinedAt?.toISOString() ?? null,
     revokedBy: row.revokedBy,
     revokedAt: row.revokedAt?.toISOString() ?? null,
   };

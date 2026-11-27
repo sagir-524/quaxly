@@ -8,7 +8,12 @@ describe('NotificationBell', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: NotificationService, useValue: { unreadCount } }],
+      providers: [
+        {
+          provide: NotificationService,
+          useValue: { unreadCount, items: signal([]) },
+        },
+      ],
     });
   });
 

@@ -34,6 +34,9 @@ export const invitations = pgTable(
       .references(() => users.id, { onDelete: 'restrict' }),
     acceptedAt: timestamp({ withTimezone: true }),
 
+    /** When the invitee declined it (anonymous: they have no account). */
+    declinedAt: timestamp({ withTimezone: true }),
+
     /** Who cancelled it (also set when a newer invitation to the same email supersedes it). */
     revokedById: uuid().references(() => users.id, { onDelete: 'restrict' }),
     revokedAt: timestamp({ withTimezone: true }),
@@ -44,7 +47,9 @@ export const invitations = pgTable(
     // At most one open invitation per email.
     uniqueIndex('invitations_pending_email_unique')
       .on(sql`lower(${t.email})`)
-      .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
+      .where(
+        sql`${t.acceptedAt} is null and ${t.declinedAt} is null and ${t.revokedAt} is null`,
+      ),
     index('invitations_invited_by_idx').on(t.invitedById),
     check(
       'invitations_accepted_consistent',
@@ -54,9 +59,10 @@ export const invitations = pgTable(
       'invitations_revoked_consistent',
       sql`(${t.revokedAt} is null) = (${t.revokedById} is null)`,
     ),
+    // Accepted, declined and revoked are final and mutually exclusive.
     check(
-      'invitations_not_accepted_and_revoked',
-      sql`${t.acceptedAt} is null or ${t.revokedAt} is null`,
+      'invitations_single_outcome',
+      sql`num_nonnulls(${t.acceptedAt}, ${t.declinedAt}, ${t.revokedAt}) <= 1`,
     ),
   ],
 );

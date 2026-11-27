@@ -15,6 +15,7 @@ const invitationTokenSchema = z
 export const invitationStatusSchema = z.enum([
   'pending',
   'accepted',
+  'declined',
   'revoked',
   'expired',
 ]);
@@ -63,7 +64,16 @@ export type AcceptInvitationRequest = z.input<
   typeof acceptInvitationRequestSchema
 >;
 
-/** An invitation with its audit trail (who invited, accepted, revoked). */
+/** POST /api/invitations/decline */
+export const declineInvitationRequestSchema = named(
+  z.object({ token: invitationTokenSchema }),
+  'DeclineInvitationRequest',
+);
+export type DeclineInvitationRequest = z.input<
+  typeof declineInvitationRequestSchema
+>;
+
+/** An invitation with its audit trail (who invited, accepted, declined, revoked). */
 export const invitationSchema = named(
   z.object({
     id: z.uuid(),
@@ -75,6 +85,7 @@ export const invitationSchema = named(
     invitedBy: userRefSchema,
     acceptedBy: z.nullable(userRefSchema),
     acceptedAt: z.nullable(isoDateTimeSchema),
+    declinedAt: z.nullable(isoDateTimeSchema),
     revokedBy: z.nullable(userRefSchema),
     revokedAt: z.nullable(isoDateTimeSchema),
   }),
