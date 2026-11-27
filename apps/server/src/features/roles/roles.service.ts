@@ -36,8 +36,8 @@ import {
   InjectDb,
   isUniqueViolation,
   likePattern,
-  orderBy,
-  pageOffset,
+  paginate,
+  sortBy,
   statusFilter,
 } from '../../core/database';
 import {
@@ -80,26 +80,28 @@ export class RolesService {
       userCount,
     };
 
-    const [rows, [{ total }]] = await Promise.all([
-      this.db
-        .select({ role: roles, userCount })
-        .from(roles)
-        .where(where)
-        .orderBy(orderBy(sortColumns[query.sort], query.order), asc(roles.id))
-        .limit(query.pageSize)
-        .offset(pageOffset(query.page, query.pageSize)),
-      this.db.select({ total: count() }).from(roles).where(where),
-    ]);
-
-    const permsByRole = await this.permissionsOf(rows.map((r) => r.role.id));
-    return {
-      items: rows.map((r) =>
-        toRole(r.role, permsByRole.get(r.role.id) ?? [], r.userCount),
-      ),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return paginate(
+      query,
+      {
+        rows: (limit, offset) =>
+          this.db
+            .select({ role: roles, userCount })
+            .from(roles)
+            .where(where)
+            .orderBy(...sortBy(sortColumns, query, roles.id))
+            .limit(limit)
+            .offset(offset),
+        total: this.db.select({ total: count() }).from(roles).where(where),
+      },
+      async (rows) => {
+        const permsByRole = await this.permissionsOf(
+          rows.map((r) => r.role.id),
+        );
+        return rows.map((r) =>
+          toRole(r.role, permsByRole.get(r.role.id) ?? [], r.userCount),
+        );
+      },
+    );
   }
 
   async getById(id: string): Promise<Role> {

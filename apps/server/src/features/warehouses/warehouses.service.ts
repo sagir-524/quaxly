@@ -13,7 +13,6 @@ import type {
 import {
   type AnyColumn,
   and,
-  asc,
   count,
   eq,
   ilike,
@@ -28,8 +27,8 @@ import {
   InjectDb,
   isUniqueViolation,
   likePattern,
-  orderBy,
-  pageOffset,
+  paginate,
+  sortBy,
   statusFilter,
 } from '../../core/database';
 import {
@@ -75,31 +74,26 @@ export class WarehousesService {
       updatedAt: warehouses.updatedAt,
     };
 
-    const [rows, [{ total }]] = await Promise.all([
-      this.db
-        .select({ warehouse: warehouses, address: addresses })
-        .from(warehouses)
-        .innerJoin(addresses, eq(addresses.id, warehouses.addressId))
-        .where(where)
-        .orderBy(
-          orderBy(sortColumns[query.sort], query.order),
-          asc(warehouses.id),
-        )
-        .limit(query.pageSize)
-        .offset(pageOffset(query.page, query.pageSize)),
-      this.db
-        .select({ total: count() })
-        .from(warehouses)
-        .innerJoin(addresses, eq(addresses.id, warehouses.addressId))
-        .where(where),
-    ]);
-
-    return {
-      items: rows.map((r) => toWarehouse(r.warehouse, r.address)),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return paginate(
+      query,
+      {
+        rows: (limit, offset) =>
+          this.db
+            .select({ warehouse: warehouses, address: addresses })
+            .from(warehouses)
+            .innerJoin(addresses, eq(addresses.id, warehouses.addressId))
+            .where(where)
+            .orderBy(...sortBy(sortColumns, query, warehouses.id))
+            .limit(limit)
+            .offset(offset),
+        total: this.db
+          .select({ total: count() })
+          .from(warehouses)
+          .innerJoin(addresses, eq(addresses.id, warehouses.addressId))
+          .where(where),
+      },
+      (rows) => rows.map((r) => toWarehouse(r.warehouse, r.address)),
+    );
   }
 
   async getById(id: string): Promise<Warehouse> {

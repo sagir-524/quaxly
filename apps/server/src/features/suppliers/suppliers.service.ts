@@ -13,7 +13,6 @@ import type {
 import {
   type AnyColumn,
   and,
-  asc,
   count,
   eq,
   ilike,
@@ -28,8 +27,8 @@ import {
   InjectDb,
   isUniqueViolation,
   likePattern,
-  orderBy,
-  pageOffset,
+  paginate,
+  sortBy,
   statusFilter,
 } from '../../core/database';
 import {
@@ -77,31 +76,26 @@ export class SuppliersService {
       updatedAt: suppliers.updatedAt,
     };
 
-    const [rows, [{ total }]] = await Promise.all([
-      this.db
-        .select({ supplier: suppliers, address: addresses })
-        .from(suppliers)
-        .leftJoin(addresses, eq(addresses.id, suppliers.addressId))
-        .where(where)
-        .orderBy(
-          orderBy(sortColumns[query.sort], query.order),
-          asc(suppliers.id),
-        )
-        .limit(query.pageSize)
-        .offset(pageOffset(query.page, query.pageSize)),
-      this.db
-        .select({ total: count() })
-        .from(suppliers)
-        .leftJoin(addresses, eq(addresses.id, suppliers.addressId))
-        .where(where),
-    ]);
-
-    return {
-      items: rows.map((r) => toSupplier(r.supplier, r.address)),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return paginate(
+      query,
+      {
+        rows: (limit, offset) =>
+          this.db
+            .select({ supplier: suppliers, address: addresses })
+            .from(suppliers)
+            .leftJoin(addresses, eq(addresses.id, suppliers.addressId))
+            .where(where)
+            .orderBy(...sortBy(sortColumns, query, suppliers.id))
+            .limit(limit)
+            .offset(offset),
+        total: this.db
+          .select({ total: count() })
+          .from(suppliers)
+          .leftJoin(addresses, eq(addresses.id, suppliers.addressId))
+          .where(where),
+      },
+      (rows) => rows.map((r) => toSupplier(r.supplier, r.address)),
+    );
   }
 
   async getById(id: string): Promise<Supplier> {

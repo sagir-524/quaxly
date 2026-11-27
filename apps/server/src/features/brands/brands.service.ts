@@ -13,7 +13,6 @@ import type {
 import {
   type AnyColumn,
   and,
-  asc,
   count,
   eq,
   ilike,
@@ -28,8 +27,8 @@ import {
   InjectDb,
   isUniqueViolation,
   likePattern,
-  orderBy,
-  pageOffset,
+  paginate,
+  sortBy,
   statusFilter,
 } from '../../core/database';
 import { type BrandRow, brands } from '../../core/database/schema';
@@ -58,23 +57,21 @@ export class BrandsService {
       updatedAt: brands.updatedAt,
     };
 
-    const [rows, [{ total }]] = await Promise.all([
-      this.db
-        .select()
-        .from(brands)
-        .where(where)
-        .orderBy(orderBy(sortColumns[query.sort], query.order), asc(brands.id))
-        .limit(query.pageSize)
-        .offset(pageOffset(query.page, query.pageSize)),
-      this.db.select({ total: count() }).from(brands).where(where),
-    ]);
-
-    return {
-      items: rows.map(toBrand),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return paginate(
+      query,
+      {
+        rows: (limit, offset) =>
+          this.db
+            .select()
+            .from(brands)
+            .where(where)
+            .orderBy(...sortBy(sortColumns, query, brands.id))
+            .limit(limit)
+            .offset(offset),
+        total: this.db.select({ total: count() }).from(brands).where(where),
+      },
+      (rows) => rows.map(toBrand),
+    );
   }
 
   async getById(id: string): Promise<Brand> {

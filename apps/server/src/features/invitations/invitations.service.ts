@@ -7,7 +7,6 @@ import {
 import {
   type AnyColumn,
   and,
-  asc,
   count,
   eq,
   gt,
@@ -24,8 +23,8 @@ import {
   Database,
   InjectDb,
   likePattern,
-  orderBy,
-  pageOffset,
+  paginate,
+  sortBy,
 } from '../../core/database';
 import {
   invitationRoles,
@@ -175,25 +174,21 @@ export class InvitationsService {
       createdAt: invitations.createdAt,
       expiresAt: invitations.expiresAt,
     };
-    const [rows, [{ total }]] = await Promise.all([
-      this.db.query.invitations.findMany({
-        where,
-        orderBy: [
-          orderBy(sortColumns[query.sort], query.order),
-          asc(invitations.id),
-        ],
-        limit: query.pageSize,
-        offset: pageOffset(query.page, query.pageSize),
-        with: withRelations,
-      }),
-      this.db.select({ total: count() }).from(invitations).where(where),
-    ]);
-    return {
-      items: rows.map(toInvitation),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return paginate(
+      query,
+      {
+        rows: (limit, offset) =>
+          this.db.query.invitations.findMany({
+            where,
+            orderBy: sortBy(sortColumns, query, invitations.id),
+            limit,
+            offset,
+            with: withRelations,
+          }),
+        total: this.db.select({ total: count() }).from(invitations).where(where),
+      },
+      (rows) => rows.map(toInvitation),
+    );
   }
 
   async getById(id: string): Promise<Invitation> {

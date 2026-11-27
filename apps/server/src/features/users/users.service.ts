@@ -27,8 +27,8 @@ import {
   Database,
   InjectDb,
   likePattern,
-  orderBy,
-  pageOffset,
+  paginate,
+  sortBy,
 } from '../../core/database';
 import { roles, type User, userRoles, users } from '../../core/database/schema';
 import { type AuthUser, TokenService } from '../auth';
@@ -88,24 +88,24 @@ export class UsersService {
       lastLoginAt: users.lastLoginAt,
     };
 
-    const [rows, [{ total }]] = await Promise.all([
-      this.db
-        .select()
-        .from(users)
-        .where(where)
-        .orderBy(orderBy(sortColumns[query.sort], query.order), asc(users.id))
-        .limit(query.pageSize)
-        .offset(pageOffset(query.page, query.pageSize)),
-      this.db.select({ total: count() }).from(users).where(where),
-    ]);
-
-    const rolesByUser = await this.rolesOf(rows.map((u) => u.id));
-    return {
-      items: rows.map((u) => toAdminUser(u, rolesByUser.get(u.id) ?? [])),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return paginate(
+      query,
+      {
+        rows: (limit, offset) =>
+          this.db
+            .select()
+            .from(users)
+            .where(where)
+            .orderBy(...sortBy(sortColumns, query, users.id))
+            .limit(limit)
+            .offset(offset),
+        total: this.db.select({ total: count() }).from(users).where(where),
+      },
+      async (rows) => {
+        const rolesByUser = await this.rolesOf(rows.map((u) => u.id));
+        return rows.map((u) => toAdminUser(u, rolesByUser.get(u.id) ?? []));
+      },
+    );
   }
 
   async getById(id: string): Promise<AdminUser> {
