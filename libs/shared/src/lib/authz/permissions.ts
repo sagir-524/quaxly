@@ -118,6 +118,44 @@ export const PERMISSIONS = {
     description: 'Add, edit and remove supplier cost prices.',
     requires: ['supplier-prices.view'],
   },
+  'stock.view': {
+    group: 'Stock',
+    label: 'View stock',
+    description: 'See stock levels per warehouse and the history of stock movements.',
+    requires: ['warehouses.view', 'products.view'],
+  },
+  'stock.manage': {
+    group: 'Stock',
+    label: 'Manage stock',
+    description: 'Adjust stock and set reorder levels.',
+    requires: ['stock.view'],
+  },
+  'stock-transfers.view': {
+    group: 'Stock transfers',
+    label: 'View stock transfers',
+    description: 'See transfer requests between warehouses and their history.',
+    requires: ['stock.view'],
+  },
+  'stock-transfers.request': {
+    group: 'Stock transfers',
+    label: 'Request stock transfers',
+    description: 'Request transfers between warehouses and cancel them before pickup.',
+    requires: ['stock-transfers.view'],
+  },
+  'stock-transfers.approve': {
+    group: 'Stock transfers',
+    label: 'Approve stock transfers',
+    description:
+      'Approve transfer requests (reserving the stock) or decline them before pickup.',
+    requires: ['stock-transfers.view'],
+  },
+  'stock-transfers.process': {
+    group: 'Stock transfers',
+    label: 'Process stock transfers',
+    description:
+      'Mark approved transfers as picked up, delivered and received (which moves the stock).',
+    requires: ['stock-transfers.view'],
+  },
 } as const satisfies Record<string, PermissionDef>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -1,0 +1,231 @@
+<section class="flex flex-col gap-6" aria-labelledby="stock-title">
+  <app-page-header
+    titleId="stock-title"
+    title="Stock"
+    description="What's on hand of each product item, per warehouse. Reserved stock is held for approved transfers."
+  >
+    <div class="flex flex-wrap gap-2">
+      <a hlmBtn variant="outline" routerLink="/inventory/stock/movements">
+        <ng-icon name="lucideHistory" aria-hidden="true" />
+        Movements
+      </a>
+      <a *appCan="'stock-transfers.request'" hlmBtn variant="outline" routerLink="/inventory/transfers/new">
+        <ng-icon name="lucideArrowLeftRight" aria-hidden="true" />
+        Request transfer
+      </a>
+      <button *appCan="'stock.manage'" hlmBtn (click)="adjust()">
+        <ng-icon name="lucideSlidersHorizontal" aria-hidden="true" />
+        Adjust stock
+      </button>
+    </div>
+  </app-page-header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <app-search-input
+      label="Search stock"
+      placeholder="Search by product, brand, SKU or warehouse…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by warehouse"
+      [value]="list.filters().warehouseId ?? ''"
+      (valueChange)="list.setFilter('warehouseId', $event ?? undefined)"
+    >
+      <option value="">All warehouses</option>
+      @for (warehouse of warehouses.value()?.items ?? []; track warehouse.id) {
+      <option [value]="warehouse.id">
+        {{ warehouse.name }}{{ warehouse.status === 'deactivated' ? ' (deactivated)' : '' }}
+      </option>
+      }
+    </hlm-native-select>
+    <hlm-native-select
+      aria-label="Filter by availability"
+      [value]="list.filters().availability ?? ''"
+      (valueChange)="list.setFilter('availability', $event ?? undefined)"
+    >
+      <option value="">Any availability</option>
+      @for (availability of availabilities; track availability) {
+      <option [value]="availability">{{ availabilityLabels[availability] }}</option>
+      }
+    </hlm-native-select>
+    @if (filteredItem(); as label) {
+    <span hlmBadge variant="secondary" class="gap-1 py-1 ps-2.5 pe-1">
+      {{ label }}
+      <button
+        type="button"
+        class="hover:bg-muted rounded-sm p-0.5"
+        aria-label="Show all items"
+        (click)="clearItemFilter()"
+      >
+        <ng-icon name="lucideX" size="14" aria-hidden="true" />
+      </button>
+    </span>
+    }
+  </div>
+
+  @if (levels.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load stock</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="levels.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (levels.hasValue() && !levels.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucidePackageCheck" />
+      </div>
+      <h2 hlmEmptyTitle>No stock found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Adjust stock into a warehouse (e.g. after a stock count) to start tracking what's on hand. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="levels.isLoading()">
+      <caption class="sr-only">Stock levels</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="productName" [list]="list">Product</th>
+          <th hlmTh appSortHeader="brandName" [list]="list">Brand</th>
+          <th hlmTh appSortHeader="warehouseName" [list]="list">Warehouse</th>
+          <th hlmTh appSortHeader="quantity" [list]="list" class="text-end">On hand</th>
+          <th hlmTh class="text-end">Reserved</th>
+          <th hlmTh appSortHeader="available" [list]="list" class="text-end">Available</th>
+          <th hlmTh class="text-end">Reorder at</th>
+          <th hlmTh>Availability</th>
+          <th hlmTh appSortHeader="updatedAt" [list]="list">Last change</th>
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!levels.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-5 w-40" /></td>
+          <td hlmTd><hlm-skeleton class="h-8 w-28" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-36" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-16" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-12" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-16" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-12" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd></td>
+        </tr>
+        }
+        } @else {
+        @for (level of levels.value().items; track level.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <a
+              class="font-medium hover:underline"
+              [routerLink]="['/catalogue/products', level.productBrand.productId]"
+            >
+              {{ level.productBrand.productName }}
+            </a>
+          </td>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <span>{{ level.productBrand.brandName }}</span>
+              @if (level.productBrand.sku) {
+              <span class="text-muted-foreground text-xs">{{ level.productBrand.sku }}</span>
+              }
+            </div>
+          </td>
+          <td hlmTd>{{ level.warehouse.name }}</td>
+          <td hlmTd class="text-end tabular-nums">
+            {{ level.quantity | number: '1.0-3' }}
+          </td>
+          <td hlmTd class="text-muted-foreground text-end tabular-nums">
+            {{ +level.reserved ? (level.reserved | number: '1.0-3') : '—' }}
+          </td>
+          <td hlmTd class="text-end tabular-nums">
+            <span class="font-medium">{{ level.available | number: '1.0-3' }}</span>
+            <span class="text-muted-foreground"> {{ level.productBrand.unit }}</span>
+          </td>
+          <td hlmTd class="text-muted-foreground text-end tabular-nums">
+            {{ level.reorderLevel === null ? '—' : (level.reorderLevel | number: '1.0-3') }}
+          </td>
+          <td hlmTd>
+            @switch (level.availability) {
+            @case ('out') { <span hlmBadge variant="destructive">Out of stock</span> }
+            @case ('low') { <span hlmBadge variant="secondary">Low</span> }
+            @default { <span hlmBadge variant="outline">In stock</span> }
+            }
+          </td>
+          <td hlmTd class="text-muted-foreground">{{ level.updatedAt | date: 'mediumDate' }}</td>
+          <td hlmTd class="text-end">
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for ' + level.productBrand.productName + ' in ' + level.warehouse.name"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-56">
+                @if (canManage()) {
+                <button hlmDropdownMenuItem (triggered)="adjust(level)">
+                  <ng-icon name="lucideSlidersHorizontal" />
+                  Adjust
+                </button>
+                <button hlmDropdownMenuItem (triggered)="setReorderLevel(level)">
+                  <ng-icon name="lucideBellRing" />
+                  Set reorder level
+                </button>
+                }
+                @if (canRequestTransfer()) {
+                <a
+                  hlmDropdownMenuItem
+                  routerLink="/inventory/transfers/new"
+                  [queryParams]="{ from: level.warehouse.id, item: level.productBrand.id }"
+                >
+                  <ng-icon name="lucideArrowLeftRight" />
+                  Request transfer
+                </a>
+                }
+                @if (canManage() || canRequestTransfer()) {
+                <hlm-dropdown-menu-separator />
+                }
+                <a
+                  hlmDropdownMenuItem
+                  routerLink="/inventory/stock/movements"
+                  [queryParams]="{ productBrandId: level.productBrand.id, warehouseId: level.warehouse.id }"
+                >
+                  <ng-icon name="lucideHistory" />
+                  View history
+                </a>
+              </hlm-dropdown-menu>
+            </ng-template>
+          </td>
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (levels.hasValue()) {
+  @let page = levels.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

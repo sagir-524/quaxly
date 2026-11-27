@@ -1,0 +1,119 @@
+@let p = pickers;
+<form [formRoot]="adjustForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>Adjust stock</h2>
+    <p hlmDialogDescription>
+      Correct the amount on hand, e.g. after a count or when items are damaged.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <app-warehouse-field
+      fieldId="adjust-warehouse"
+      [field]="adjustForm.warehouseId"
+      [options]="p.warehouses.hasValue() ? p.warehouseOptions() : undefined"
+      [failed]="!!p.warehouses.error()"
+      [fixedName]="ctx.warehouseId ? p.warehouseName(ctx.warehouseId) : undefined"
+    />
+
+    <app-stock-item-field
+      fieldId="adjust-item"
+      [field]="adjustForm.productBrandId"
+      [pickers]="p"
+      [fixedItem]="ctx.item"
+    />
+
+    <div class="grid gap-4 sm:grid-cols-[10rem_1fr]">
+      <div hlmField>
+        <label hlmFieldLabel for="adjust-direction">Change</label>
+        <hlm-native-select selectId="adjust-direction" class="w-full" [formField]="adjustForm.direction">
+          <option value="remove">Remove</option>
+          <option value="add">Add</option>
+        </hlm-native-select>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="adjust-quantity">
+          Quantity @if (p.unit()) {<span class="text-muted-foreground font-normal">({{ p.unit() }})</span>}
+        </label>
+        <input
+          hlmInput
+          id="adjust-quantity"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="0"
+          class="sm:max-w-48"
+          [formField]="adjustForm.quantity"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ adjustForm.quantity().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+    </div>
+
+    @if (amounts(); as a) {
+    <p class="text-muted-foreground -mt-3 text-sm" aria-live="polite">
+      On hand: {{ a.onHand | number: '1.0-3' }}
+      @if (a.reserved > 0) {
+      ({{ a.available | number: '1.0-3' }} available, {{ a.reserved | number: '1.0-3' }} reserved for transfers)
+      }
+      @let value = after();
+      @if (exceedsAvailable()) {
+      → <span class="text-destructive font-medium">more than is available</span>
+      } @else if (value !== null) {
+      → after: <strong class="text-foreground">{{ value | number: '1.0-3' }}</strong>
+      }
+    </p>
+    }
+
+    <div hlmField>
+      <label hlmFieldLabel for="adjust-reason">Reason</label>
+      <hlm-native-select selectId="adjust-reason" class="w-full sm:max-w-64" [formField]="adjustForm.reason">
+        <option value="" disabled>Pick a reason…</option>
+        @for (reason of reasons; track reason) {
+        <option [value]="reason">{{ reasonLabels[reason] }}</option>
+        }
+      </hlm-native-select>
+      <hlm-field-error validator="required">Pick a reason.</hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="adjust-note">
+        Note <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <textarea
+        hlmTextarea
+        id="adjust-note"
+        rows="2"
+        placeholder="What happened?"
+        [formField]="adjustForm.note"
+      ></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ adjustForm.note().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="adjustForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="adjustForm().submitting()">
+      @if (adjustForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } Adjust stock
+    </button>
+  </div>
+</form>

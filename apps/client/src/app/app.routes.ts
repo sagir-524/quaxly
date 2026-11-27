@@ -126,6 +126,67 @@ export const appRoutes: Route[] = [
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'warehouses' },
           {
+            path: 'stock',
+            data: { breadcrumb: 'Stock', permissions: ['stock.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            children: [
+              {
+                path: '',
+                title: 'Stock · Quaxly',
+                loadComponent: () =>
+                  import('./features/inventory/stock/stock').then((m) => m.Stock),
+              },
+              {
+                path: 'movements',
+                title: 'Stock movements · Quaxly',
+                data: { breadcrumb: 'Movements' },
+                loadComponent: () =>
+                  import(
+                    './features/inventory/stock/stock-movements/stock-movements'
+                  ).then((m) => m.StockMovements),
+              },
+            ],
+          },
+          {
+            path: 'transfers',
+            data: { breadcrumb: 'Transfers', permissions: ['stock-transfers.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            children: [
+              {
+                path: '',
+                title: 'Stock transfers · Quaxly',
+                loadComponent: () =>
+                  import('./features/inventory/stock-transfers/stock-transfers').then(
+                    (m) => m.StockTransfers,
+                  ),
+              },
+              {
+                path: 'new',
+                title: 'Request transfer · Quaxly',
+                data: {
+                  breadcrumb: 'New',
+                  permissions: ['stock-transfers.request'],
+                },
+                canActivate: [permissionGuard],
+                loadComponent: () =>
+                  import(
+                    './features/inventory/stock-transfers/new-stock-transfer/new-stock-transfer'
+                  ).then((m) => m.NewStockTransfer),
+              },
+              {
+                path: ':id',
+                title: 'Stock transfer · Quaxly',
+                data: { breadcrumb: 'Transfer' },
+                loadComponent: () =>
+                  import(
+                    './features/inventory/stock-transfers/stock-transfer-detail/stock-transfer-detail'
+                  ).then((m) => m.StockTransferDetail),
+              },
+            ],
+          },
+          {
             path: 'warehouses',
             title: 'Warehouses · Quaxly',
             data: { breadcrumb: 'Warehouses', permissions: ['warehouses.view'] },

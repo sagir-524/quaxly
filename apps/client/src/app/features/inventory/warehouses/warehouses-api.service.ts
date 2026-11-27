@@ -4,11 +4,12 @@ import {
   type HttpResourceRef,
 } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import type {
-  SaveWarehouseRequest,
-  Warehouse,
-  WarehouseList,
-  WarehouseSortColumn,
+import {
+  MAX_PAGE_SIZE,
+  type SaveWarehouseRequest,
+  type Warehouse,
+  type WarehouseList,
+  type WarehouseSortColumn,
 } from '@quaxly/shared';
 import type { Observable } from 'rxjs';
 import { queryParams } from '../../../shared/list/http-params';
@@ -29,6 +30,17 @@ export class WarehousesApiService {
       url: API,
       params: queryParams({ ...query() }),
     }));
+  }
+
+  /** Every warehouse (first page of the API's maximum size), for pickers and filters. */
+  all(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<WarehouseList | undefined> {
+    return httpResource<WarehouseList>(() =>
+      enabled()
+        ? { url: API, params: { sort: 'name', pageSize: MAX_PAGE_SIZE } }
+        : undefined,
+    );
   }
 
   /** 409: name taken. */

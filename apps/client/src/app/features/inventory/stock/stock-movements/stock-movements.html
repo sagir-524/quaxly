@@ -1,0 +1,213 @@
+<section class="flex flex-col gap-6" aria-labelledby="stock-movements-title">
+  <app-page-header
+    titleId="stock-movements-title"
+    title="Stock movements"
+    description="Every change to stock: adjustments and transfers. Movements can't be edited; correct mistakes with an adjustment."
+  >
+    <a hlmBtn variant="outline" routerLink="/inventory/stock">
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+      Stock levels
+    </a>
+  </app-page-header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <hlm-native-select
+      aria-label="Filter by warehouse"
+      [value]="list.filters().warehouseId ?? ''"
+      (valueChange)="list.setFilter('warehouseId', $event ?? undefined)"
+    >
+      <option value="">All warehouses</option>
+      @for (warehouse of warehouses.value()?.items ?? []; track warehouse.id) {
+      <option [value]="warehouse.id">
+        {{ warehouse.name }}{{ warehouse.status === 'deactivated' ? ' (deactivated)' : '' }}
+      </option>
+      }
+    </hlm-native-select>
+    <hlm-native-select
+      aria-label="Filter by type"
+      [value]="list.filters().type ?? ''"
+      (valueChange)="list.setFilter('type', $event ?? undefined)"
+    >
+      <option value="">All types</option>
+      @for (type of types; track type) {
+      <option [value]="type">{{ typeLabels[type] }}</option>
+      }
+    </hlm-native-select>
+    <div class="flex items-center gap-2">
+      <input
+        hlmInput
+        type="date"
+        class="w-auto"
+        aria-label="From date"
+        [value]="list.filters().from ?? ''"
+        [max]="list.filters().to ?? ''"
+        (change)="setDay('from', $event)"
+      />
+      <span class="text-muted-foreground text-sm" aria-hidden="true">–</span>
+      <input
+        hlmInput
+        type="date"
+        class="w-auto"
+        aria-label="To date"
+        [value]="list.filters().to ?? ''"
+        [min]="list.filters().from ?? ''"
+        (change)="setDay('to', $event)"
+      />
+    </div>
+    @if (filteredItem(); as label) {
+    <span hlmBadge variant="secondary" class="gap-1 py-1 ps-2.5 pe-1">
+      {{ label }}
+      <button
+        type="button"
+        class="hover:bg-muted rounded-sm p-0.5"
+        aria-label="Show all items"
+        (click)="clearItemFilter()"
+      >
+        <ng-icon name="lucideX" size="14" aria-hidden="true" />
+      </button>
+    </span>
+    }
+  </div>
+
+  @if (movements.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load stock movements</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="movements.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (movements.hasValue() && !movements.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideHistory" />
+      </div>
+      <h2 hlmEmptyTitle>No stock movements found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different filter. } @else {
+        Stock movements appear here once stock is adjusted or transferred. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="movements.isLoading()">
+      <caption class="sr-only">Stock movements</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="createdAt" [list]="list">When</th>
+          <th hlmTh>Type</th>
+          <th hlmTh>Product item</th>
+          <th hlmTh>Warehouse</th>
+          <th hlmTh appSortHeader="quantity" [list]="list" class="text-end">Change</th>
+          <th hlmTh class="text-end">Balance</th>
+          <th hlmTh>Reason / transfer / note</th>
+          <th hlmTh>By</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!movements.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-5 w-32" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd><hlm-skeleton class="h-8 w-44" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-36" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-14" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-14" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-32" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+        </tr>
+        }
+        } @else {
+        @for (m of movements.value().items; track m.id) {
+        @let change = +m.quantity;
+        <tr hlmTr>
+          <td hlmTd class="text-muted-foreground whitespace-nowrap">
+            {{ m.createdAt | date: 'medium' }}
+          </td>
+          <td hlmTd>
+            <span hlmBadge [variant]="m.type === 'adjustment' ? 'secondary' : 'outline'">
+              {{ typeLabels[m.type] }}
+            </span>
+          </td>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <a
+                class="font-medium hover:underline"
+                [routerLink]="['/catalogue/products', m.productBrand.productId]"
+              >
+                {{ itemName(m.productBrand) }}
+              </a>
+              @if (m.productBrand.sku) {
+              <span class="text-muted-foreground text-xs">{{ m.productBrand.sku }}</span>
+              }
+            </div>
+          </td>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <span>{{ m.warehouse.name }}</span>
+              @if (m.counterpartWarehouse; as other) {
+              <span class="text-muted-foreground flex items-center gap-1 text-xs">
+                @if (m.type === 'transfer_out') {
+                <ng-icon name="lucideArrowRight" size="12" aria-hidden="true" />
+                <span><span class="sr-only">to </span>{{ other.name }}</span>
+                } @else {
+                <ng-icon name="lucideArrowLeft" size="12" aria-hidden="true" />
+                <span><span class="sr-only">from </span>{{ other.name }}</span>
+                }
+              </span>
+              }
+            </div>
+          </td>
+          <td
+            hlmTd
+            class="text-end font-medium tabular-nums whitespace-nowrap"
+            [class]="change > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'"
+          >
+            {{ change > 0 ? '+' : '−' }}{{ (change < 0 ? -change : change) | number: '1.0-3' }}
+            <span class="text-muted-foreground font-normal"> {{ m.productBrand.unit }}</span>
+          </td>
+          <td hlmTd class="text-end tabular-nums">{{ m.balanceAfter | number: '1.0-3' }}</td>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              @if (m.reason) {
+              <span>{{ reasonLabels[m.reason] }}</span>
+              }
+              @if (m.transfer; as transfer) {
+              <a class="w-fit font-medium hover:underline" [routerLink]="['/inventory/transfers', transfer.id]">
+                {{ transferNumber(transfer.number) }}
+              </a>
+              }
+              @if (m.note && m.note !== (m.transfer && transferNumber(m.transfer.number))) {
+              <span class="text-muted-foreground max-w-xs truncate text-xs" [title]="m.note">{{ m.note }}</span>
+              }
+              @if (!m.reason && !m.note && !m.transfer) {
+              <span class="text-muted-foreground">—</span>
+              }
+            </div>
+          </td>
+          <td hlmTd class="text-muted-foreground">{{ m.createdBy.name }}</td>
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (movements.hasValue()) {
+  @let page = movements.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

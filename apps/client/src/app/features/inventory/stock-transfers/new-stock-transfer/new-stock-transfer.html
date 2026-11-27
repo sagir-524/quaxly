@@ -1,0 +1,91 @@
+<section class="flex max-w-3xl flex-col gap-6" aria-labelledby="new-transfer-title">
+  <app-page-header
+    titleId="new-transfer-title"
+    title="Request transfer"
+    description="Ask to move stock from one warehouse to another. Stock is reserved at the source once the request is approved."
+  >
+    <a hlmBtn variant="outline" routerLink="/inventory/transfers">
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+      Transfers
+    </a>
+  </app-page-header>
+
+  <form [formRoot]="transferForm" class="flex flex-col gap-6">
+    @if (error(); as message) {
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" />
+      <p hlmAlertDescription>{{ message }}</p>
+    </div>
+    }
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <app-warehouse-field
+        fieldId="transfer-from"
+        label="From"
+        [field]="transferForm.fromWarehouseId"
+        [options]="warehousesLoaded() ? fromOptions() : undefined"
+        [failed]="warehousesFailed()"
+      />
+      <app-warehouse-field
+        fieldId="transfer-to"
+        label="To"
+        [field]="transferForm.toWarehouseId"
+        [options]="warehousesLoaded() ? toOptions() : undefined"
+        [failed]="warehousesFailed()"
+      />
+    </div>
+
+    <div class="flex flex-col gap-3">
+      <h2 class="text-base font-semibold">Items</h2>
+      @if (prefilling()) {
+      <hlm-skeleton class="h-48 w-full" />
+      } @else {
+      @for (item of transferForm.items; track item; let i = $index) {
+      <app-transfer-item-row
+        [field]="item"
+        [index]="i"
+        [fromWarehouseId]="fromWarehouseId()"
+        [removable]="transferForm.items().value().length > 1"
+        [initialSearch]="i === 0 ? prefillSearch() : undefined"
+        (remove)="removeItem(i)"
+      />
+      }
+      <div hlmField>
+        <hlm-field-error validator="standardSchema">
+          {{ transferForm.items().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        class="w-fit"
+        [disabled]="transferForm.items().value().length >= maxItems"
+        (click)="addItem()"
+      >
+        <ng-icon name="lucidePlus" aria-hidden="true" />
+        Add item
+      </button>
+      }
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="transfer-note">
+        Note <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <textarea hlmTextarea id="transfer-note" rows="2" [formField]="transferForm.note"></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ transferForm.note().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div class="flex flex-wrap justify-end gap-2">
+      <a hlmBtn variant="outline" routerLink="/inventory/transfers">Cancel</a>
+      <button hlmBtn type="submit" [disabled]="transferForm().submitting()">
+        @if (transferForm().submitting()) {
+        <hlm-spinner aria-hidden="true" />
+        } Request transfer
+      </button>
+    </div>
+  </form>
+</section>

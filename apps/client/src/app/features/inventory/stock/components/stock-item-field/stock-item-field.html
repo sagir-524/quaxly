@@ -1,0 +1,43 @@
+@let f = field();
+@let p = pickers();
+<div hlmField>
+  @if (fixedItem(); as item) {
+  <span hlmFieldLabel [id]="fieldId()">Product item</span>
+  <p class="text-sm" [attr.aria-labelledby]="fieldId()">
+    <span class="font-medium">{{ itemName(item) }}</span>
+    @if (item.sku) {
+    <span class="text-muted-foreground"> · {{ item.sku }}</span>
+    }
+  </p>
+  } @else {
+  <label hlmFieldLabel [for]="fieldId()">Product item</label>
+  <app-search-input
+    label="Search product items"
+    placeholder="Search by product, brand or SKU…"
+    [value]="p.itemSearch()"
+    (searchChange)="p.itemSearch.set($event)"
+  />
+  @if (p.items.hasValue()) {
+  <hlm-native-select [selectId]="fieldId()" class="w-full" [formField]="f">
+    <option value="" disabled>
+      {{ p.itemOptions().length ? 'Pick a product item…' : 'No matching active items' }}
+    </option>
+    @let picked = p.pickedItem();
+    @if (picked && !p.itemOptions().includes(picked)) {
+    <option [value]="picked.id">{{ itemName(picked) }}{{ picked.sku ? ' · ' + picked.sku : '' }}</option>
+    }
+    @for (item of p.itemOptions(); track item.id) {
+    <option [value]="item.id">{{ itemName(item) }}{{ item.sku ? ' · ' + item.sku : '' }}</option>
+    }
+  </hlm-native-select>
+  @if (p.items.value().total > p.itemOptions().length) {
+  <p hlmFieldDescription>Showing the first {{ p.itemOptions().length }} matches. Search to narrow them down.</p>
+  }
+  <hlm-field-error validator="standardSchema">{{ f().errors() | schemaError }}</hlm-field-error>
+  } @else if (p.items.error()) {
+  <p class="text-destructive text-sm">Couldn't load product items.</p>
+  } @else {
+  <hlm-skeleton class="h-9 w-full" />
+  }
+  }
+</div>

@@ -1,0 +1,138 @@
+<section class="flex flex-col gap-6" aria-labelledby="transfers-title">
+  <app-page-header
+    titleId="transfers-title"
+    title="Transfers"
+    description="Requests to move stock between warehouses, from approval to receipt."
+  >
+    <a *appCan="'stock-transfers.request'" hlmBtn routerLink="/inventory/transfers/new">
+      <ng-icon name="lucidePlus" aria-hidden="true" />
+      Request transfer
+    </a>
+  </app-page-header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <app-search-input
+      label="Search transfers"
+      placeholder="Transfer number, e.g. TR-00042…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">Any status</option>
+      @for (status of statuses; track status) {
+      <option [value]="status">{{ statusLabels[status] }}</option>
+      }
+    </hlm-native-select>
+    <hlm-native-select
+      aria-label="Filter by warehouse (either side)"
+      [value]="list.filters().warehouseId ?? ''"
+      (valueChange)="list.setFilter('warehouseId', $event ?? undefined)"
+    >
+      <option value="">All warehouses</option>
+      @for (warehouse of warehouses.value()?.items ?? []; track warehouse.id) {
+      <option [value]="warehouse.id">
+        {{ warehouse.name }}{{ warehouse.status === 'deactivated' ? ' (deactivated)' : '' }}
+      </option>
+      }
+    </hlm-native-select>
+  </div>
+
+  @if (transfers.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load transfers</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="transfers.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (transfers.hasValue() && !transfers.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideArrowLeftRight" />
+      </div>
+      <h2 hlmEmptyTitle>No transfers found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Request a transfer to move stock from one warehouse to another. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="transfers.isLoading()">
+      <caption class="sr-only">Stock transfers</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="number" [list]="list">Transfer</th>
+          <th hlmTh>Route</th>
+          <th hlmTh class="text-end">Items</th>
+          <th hlmTh>Status</th>
+          <th hlmTh appSortHeader="estimatedDeliveryAt" [list]="list">Estimated delivery</th>
+          <th hlmTh appSortHeader="createdAt" [list]="list">Requested</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!transfers.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-64" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-6" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-28" /></td>
+          <td hlmTd><hlm-skeleton class="h-8 w-28" /></td>
+        </tr>
+        }
+        } @else {
+        @for (t of transfers.value().items; track t.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <a class="font-medium tabular-nums hover:underline" [routerLink]="['/inventory/transfers', t.id]">
+              {{ transferNumber(t.number) }}
+            </a>
+          </td>
+          <td hlmTd>
+            <span class="inline-flex flex-wrap items-center gap-1.5">
+              {{ t.fromWarehouse.name }}
+              <ng-icon name="lucideArrowRight" class="text-muted-foreground" size="14" aria-label="to" />
+              {{ t.toWarehouse.name }}
+            </span>
+          </td>
+          <td hlmTd class="text-end tabular-nums">{{ t.itemCount }}</td>
+          <td hlmTd><span hlmBadge [variant]="statusBadges[t.status]">{{ statusLabels[t.status] }}</span></td>
+          <td hlmTd class="text-muted-foreground">
+            {{ t.estimatedDeliveryAt ? (t.estimatedDeliveryAt | date: 'medium') : '—' }}
+          </td>
+          <td hlmTd>
+            <div class="flex flex-col">
+              <span>{{ t.createdAt | date: 'mediumDate' }}</span>
+              <span class="text-muted-foreground text-xs">by {{ t.requestedBy.name }}</span>
+            </div>
+          </td>
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (transfers.hasValue()) {
+  @let page = transfers.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

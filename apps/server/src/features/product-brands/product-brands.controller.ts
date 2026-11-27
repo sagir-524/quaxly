@@ -102,6 +102,7 @@ export class ProductBrandsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Product item deleted with its supplier prices' })
   @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'It has stock history; deactivate it instead' })
   delete(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.delete(id);
   }

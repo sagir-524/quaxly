@@ -1,0 +1,155 @@
+@if (transfer.error()) {
+<div hlmEmpty class="border">
+  <div hlmEmptyHeader>
+    <h1 hlmEmptyTitle>Couldn't load this transfer</h1>
+    <p hlmEmptyDescription>It may not exist, or check your connection and try again.</p>
+  </div>
+  <div hlmEmptyContent class="flex-row justify-center gap-2">
+    <a hlmBtn variant="outline" routerLink="/inventory/transfers">All transfers</a>
+    <button hlmBtn (click)="transfer.reload()">Try again</button>
+  </div>
+</div>
+} @else if (transfer.hasValue() && transfer.value(); as t) {
+<section class="flex flex-col gap-6" aria-labelledby="transfer-title">
+  <app-page-header
+    titleId="transfer-title"
+    [title]="transferNumber(t.number)"
+    [description]="'Requested by ' + t.requestedBy.name + ' on ' + (t.createdAt | date: 'medium')"
+  >
+    <div class="flex flex-wrap gap-2">
+      <a hlmBtn variant="outline" routerLink="/inventory/transfers">
+        <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+        Transfers
+      </a>
+      @if (t.status === 'received') {
+      <a hlmBtn variant="outline" routerLink="/inventory/stock/movements" [queryParams]="{ transferId: t.id }">
+        <ng-icon name="lucideHistory" aria-hidden="true" />
+        Movements
+      </a>
+      }
+      @if (showCancel()) {
+      <button hlmBtn variant="outline" (click)="cancel(t)">
+        <ng-icon name="lucideX" aria-hidden="true" />
+        {{ cancelLabel() }}
+      </button>
+      }
+      @if (showApprove()) {
+      <button hlmBtn (click)="approve(t)">
+        <ng-icon name="lucideCheck" aria-hidden="true" />
+        Approve
+      </button>
+      }
+      @if (nextStep(); as next) {
+      <button hlmBtn (click)="advance(t)">
+        <ng-icon [name]="next.icon" aria-hidden="true" />
+        {{ next.label }}
+      </button>
+      }
+    </div>
+  </app-page-header>
+
+  <dl class="grid gap-4 rounded-md border p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="flex flex-col gap-1">
+      <dt class="text-muted-foreground text-sm">Status</dt>
+      <dd><span hlmBadge [variant]="statusBadges[t.status]">{{ statusLabels[t.status] }}</span></dd>
+    </div>
+    <div class="flex flex-col gap-1 lg:col-span-2">
+      <dt class="text-muted-foreground text-sm">Route</dt>
+      <dd class="inline-flex flex-wrap items-center gap-1.5 font-medium">
+        {{ t.fromWarehouse.name }}
+        <ng-icon name="lucideArrowRight" class="text-muted-foreground" size="14" aria-label="to" />
+        {{ t.toWarehouse.name }}
+      </dd>
+    </div>
+    <div class="flex flex-col gap-1">
+      <dt class="text-muted-foreground text-sm">Estimated delivery</dt>
+      <dd>{{ t.estimatedDeliveryAt ? (t.estimatedDeliveryAt | date: 'medium') : 'Set on approval' }}</dd>
+    </div>
+    @if (t.note) {
+    <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
+      <dt class="text-muted-foreground text-sm">Note</dt>
+      <dd class="whitespace-pre-line">{{ t.note }}</dd>
+    </div>
+    }
+  </dl>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div class="flex flex-col gap-3 lg:col-span-2">
+      <h2 class="text-base font-semibold">Items</h2>
+      <div hlmTableContainer class="rounded-md border">
+        <table hlmTable>
+          <caption class="sr-only">Items in this transfer</caption>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Product</th>
+              <th hlmTh>Brand</th>
+              <th hlmTh class="text-end">Quantity</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (item of t.items; track item.id) {
+            <tr hlmTr>
+              <td hlmTd>
+                <a class="font-medium hover:underline" [routerLink]="['/catalogue/products', item.productBrand.productId]">
+                  {{ item.productBrand.productName }}
+                </a>
+              </td>
+              <td hlmTd>
+                <div class="flex min-w-0 flex-col">
+                  <span>{{ item.productBrand.brandName }}</span>
+                  @if (item.productBrand.sku) {
+                  <span class="text-muted-foreground text-xs">{{ item.productBrand.sku }}</span>
+                  }
+                </div>
+              </td>
+              <td hlmTd class="text-end tabular-nums">
+                <span class="font-medium">{{ item.quantity | number: '1.0-3' }}</span>
+                <span class="text-muted-foreground"> {{ item.productBrand.unit }}</span>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-3">
+      <h2 class="text-base font-semibold" id="transfer-history">History</h2>
+      <ol class="flex flex-col gap-4 border-s ps-4" aria-labelledby="transfer-history">
+        @for (event of t.events; track event.id) {
+        <li class="relative flex flex-col gap-1">
+          <span
+            class="bg-background absolute -start-[1.3rem] top-1.5 size-2.5 rounded-full border-2"
+            [class.border-destructive]="event.toStatus === 'cancelled'"
+            [class.border-primary]="event.toStatus !== 'cancelled'"
+            aria-hidden="true"
+          ></span>
+          <p class="text-sm">
+            <span class="font-medium">{{ eventLabels[event.toStatus] }}</span>
+            <span class="text-muted-foreground"> by {{ event.actor.name }}</span>
+          </p>
+          <p class="text-muted-foreground text-xs">
+            <time [attr.datetime]="event.createdAt">{{ event.createdAt | date: 'medium' }}</time>
+          </p>
+          @if (event.estimatedDeliveryAt) {
+          <p class="text-sm">Estimated delivery: {{ event.estimatedDeliveryAt | date: 'medium' }}</p>
+          }
+          @if (event.note) {
+          <p class="text-sm whitespace-pre-line">
+            @if (event.toStatus === 'cancelled') { <span class="text-muted-foreground">Reason: </span> }
+            {{ event.note }}
+          </p>
+          }
+        </li>
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+} @else {
+<div class="flex flex-col gap-6" aria-busy="true">
+  <hlm-skeleton class="h-10 w-64" />
+  <hlm-skeleton class="h-24 w-full" />
+  <hlm-skeleton class="h-48 w-full" />
+</div>
+}

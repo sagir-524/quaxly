@@ -8,13 +8,19 @@ import {
   linkedSignal,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import type { Observable } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArchiveRestore,
   lucideArchiveX,
   lucideArrowLeft,
+  lucideArrowLeftRight,
+  lucideBellRing,
   lucideBox,
+  lucideBoxes,
+  lucideHistory,
+  lucideSlidersHorizontal,
   lucideEllipsis,
   lucidePencil,
   lucidePlus,
@@ -22,7 +28,12 @@ import {
   lucideTrash2,
   lucideTruck,
 } from '@ng-icons/lucide';
-import type { Product, ProductBrand, SupplierPrice } from '@quaxly/shared';
+import type {
+  Product,
+  ProductBrand,
+  StockLevel,
+  SupplierPrice,
+} from '@quaxly/shared';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -54,10 +65,14 @@ import {
 import { ProductBrandsApiService } from '../product-brands-api.service';
 import { ProductsApiService } from '../products-api.service';
 import { SupplierPricesApiService } from '../supplier-prices-api.service';
+import { injectStockActions } from '../../../inventory/stock/stock-actions';
+import { StockApiService } from '../../../inventory/stock/stock-api.service';
+import type { StockDialogContext } from '../../../inventory/stock/stock-pickers';
 
 /**
  * One product: its details and categories, the brands we sell it under with our
- * sell price, and, for the selected brand item, what each supplier charges us.
+ * sell price, its stock per warehouse, and, for the selected brand item, what each
+ * supplier charges us.
  */
 @Component({
   selector: 'app-product-detail',
@@ -80,7 +95,12 @@ import { SupplierPricesApiService } from '../supplier-prices-api.service';
       lucideArchiveRestore,
       lucideArchiveX,
       lucideArrowLeft,
+      lucideArrowLeftRight,
+      lucideBellRing,
       lucideBox,
+      lucideBoxes,
+      lucideHistory,
+          lucideSlidersHorizontal,
       lucideEllipsis,
       lucidePencil,
       lucidePlus,
@@ -100,6 +120,7 @@ export class ProductDetail {
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly openDialog = injectOpenDialog();
+  private readonly stockActions = injectStockActions();
 
   /** Route param `:id`. */
   readonly id = input.required<string>();
@@ -135,6 +156,27 @@ export class ProductDetail {
   protected readonly prices = this.pricesApi.forItem(() =>
     this.canViewPrices() ? this.selectedItemId() : undefined,
   );
+
+  protected readonly canViewStock = computed(() => this.auth.can('stock.view'));
+  protected readonly canRequestTransfer = computed(() =>
+    this.auth.can('stock-transfers.request'),
+  );
+  protected readonly canManageStock = computed(() =>
+    this.auth.can('stock.manage'),
+  );
+  /** Stock of every brand item of the product, per warehouse. */
+  protected readonly stock = inject(StockApiService).forProduct(() =>
+    this.canViewStock() ? this.id() : undefined,
+  );
+  /** Total on hand per brand item id, across warehouses. */
+  protected readonly onHandByItem = computed(() => {
+    const totals = new Map<string, number>();
+    for (const level of this.stock.value()?.items ?? []) {
+      const id = level.productBrand.id;
+      totals.set(id, (totals.get(id) ?? 0) + Number(level.quantity));
+    }
+    return totals;
+  });
 
   protected readonly skeletonRows = [1, 2, 3];
 
@@ -274,6 +316,34 @@ export class ProductDetail {
     return `${item.brand.name} ${item.product.name}`;
   }
 
+  // ── Stock ────────────────────────────────────────────────────────────────
+
+  protected adjustStock(product: Product, level?: StockLevel): void {
+    const items = (this.items.value()?.items ?? []).filter(
+      (i) => i.status === 'active',
+    );
+    this.afterStockSave(
+      this.stockActions.adjust(
+        level
+          ? stockContext(level)
+          : // A single active brand: no need to pick it.
+            items.length === 1
+            ? { item: toStockItem(items[0]) }
+            : { itemSearch: product.name },
+      ),
+    );
+  }
+
+  protected setReorderLevel(level: StockLevel): void {
+    this.afterStockSave(this.stockActions.reorderLevel(level));
+  }
+
+  private afterStockSave(saved: Observable<boolean>): void {
+    saved.subscribe((done) => {
+      if (done) this.stock.reload();
+    });
+  }
+
   // ── Supplier prices ──────────────────────────────────────────────────────
 
   protected addPrice(item: ProductBrand): void {
@@ -320,3 +390,18 @@ export class ProductDetail {
     });
   }
 }
+
+const stockContext = (level: StockLevel): StockDialogContext => ({
+  warehouseId: level.warehouse.id,
+  item: level.productBrand,
+});
+
+const toStockItem = (item: ProductBrand) => ({
+  id: item.id,
+  productId: item.product.id,
+  productName: item.product.name,
+  brandId: item.brand.id,
+  brandName: item.brand.name,
+  sku: item.sku,
+  unit: item.product.unit,
+});

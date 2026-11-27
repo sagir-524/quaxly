@@ -1,0 +1,54 @@
+<form [formRoot]="reorderForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>Set reorder level</h2>
+    <p hlmDialogDescription>
+      {{ itemLabel }} in {{ level.warehouse.name }} counts as low on stock at or below
+      this amount. On hand now: {{ level.quantity | number: '1.0-3' }} {{ level.productBrand.unit }}.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <div hlmField>
+      <label hlmFieldLabel for="reorder-level">
+        Reorder level <span class="text-muted-foreground font-normal">({{ level.productBrand.unit }})</span>
+      </label>
+      <input
+        hlmInput
+        id="reorder-level"
+        inputmode="decimal"
+        autocomplete="off"
+        placeholder="e.g. 10"
+        class="sm:max-w-48"
+        [formField]="reorderForm.reorderLevel"
+      />
+      <p hlmFieldDescription>Leave empty to stop flagging this item as low.</p>
+      <hlm-field-error validator="standardSchema">
+        {{ reorderForm.reorderLevel().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="reorderForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="reorderForm().submitting()">
+      @if (reorderForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } Save
+    </button>
+  </div>
+</form>

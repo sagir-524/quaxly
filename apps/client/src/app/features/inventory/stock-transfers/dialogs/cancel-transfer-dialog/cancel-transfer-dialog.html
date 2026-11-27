@@ -1,0 +1,39 @@
+<form [formRoot]="cancelForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>{{ verb }} {{ number }}?</h2>
+    <p hlmDialogDescription>
+      @if (ctx.transfer.status === 'approved') {
+      The stock reserved at {{ ctx.transfer.fromWarehouse.name }} is released. This can't be undone.
+      } @else {
+      The request is closed and nothing is moved. This can't be undone.
+      }
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmField>
+    <label hlmFieldLabel for="cancel-reason">Reason</label>
+    <textarea hlmTextarea id="cancel-reason" rows="3" [formField]="cancelForm.reason"></textarea>
+    <p hlmFieldDescription>Shown in the transfer's history.</p>
+    <hlm-field-error validator="standardSchema">
+      {{ cancelForm.reason().errors() | schemaError }}
+    </hlm-field-error>
+  </div>
+
+  <div hlmDialogFooter>
+    <button hlmBtn type="button" variant="outline" hlmDialogClose [disabled]="cancelForm().submitting()">
+      Keep it
+    </button>
+    <button hlmBtn type="submit" variant="destructive" [disabled]="cancelForm().submitting()">
+      @if (cancelForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ verb }} transfer
+    </button>
+  </div>
+</form>

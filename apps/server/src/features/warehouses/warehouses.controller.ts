@@ -98,6 +98,7 @@ export class WarehousesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Warehouse and its address deleted' })
   @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'It has stock history; deactivate it instead' })
   delete(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.warehouses.delete(id);
   }

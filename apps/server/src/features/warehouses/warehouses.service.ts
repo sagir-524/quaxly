@@ -25,6 +25,7 @@ import {
 import {
   Database,
   InjectDb,
+  isForeignKeyViolation,
   isUniqueViolation,
   likePattern,
   paginate,
@@ -169,14 +170,23 @@ export class WarehousesService {
 
   /** Permanently deletes the warehouse and its address. */
   async delete(id: string): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      const [row] = await tx
-        .delete(warehouses)
-        .where(eq(warehouses.id, id))
-        .returning({ addressId: warehouses.addressId });
-      if (!row) throw new NotFoundException('Warehouse not found');
-      await deleteAddress(tx, row.addressId);
-    });
+    try {
+      await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .delete(warehouses)
+          .where(eq(warehouses.id, id))
+          .returning({ addressId: warehouses.addressId });
+        if (!row) throw new NotFoundException('Warehouse not found');
+        await deleteAddress(tx, row.addressId);
+      });
+    } catch (err) {
+      if (isForeignKeyViolation(err)) {
+        throw new ConflictException(
+          'This warehouse has stock history; deactivate it instead',
+        );
+      }
+      throw err;
+    }
     this.logger.log({ warehouseId: id }, 'Warehouse deleted');
   }
 

@@ -1,0 +1,24 @@
+@let f = field();
+<div hlmField>
+  @if (fixedName() !== undefined) {
+  <span hlmFieldLabel [id]="fieldId()">{{ label() }}</span>
+  <p class="text-sm font-medium" [attr.aria-labelledby]="fieldId()">
+    {{ fixedName() || '…' }}
+  </p>
+  } @else {
+  <label hlmFieldLabel [for]="fieldId()">{{ label() }}</label>
+  @if (options(); as warehouses) {
+  <hlm-native-select [selectId]="fieldId()" class="w-full" [formField]="f">
+    <option value="" disabled>Pick a warehouse…</option>
+    @for (warehouse of warehouses; track warehouse.id) {
+    <option [value]="warehouse.id">{{ warehouse.name }}</option>
+    }
+  </hlm-native-select>
+  <hlm-field-error validator="standardSchema">{{ f().errors() | schemaError }}</hlm-field-error>
+  } @else if (failed()) {
+  <p class="text-destructive text-sm">Couldn't load warehouses.</p>
+  } @else {
+  <hlm-skeleton class="h-9 w-full" />
+  }
+  }
+</div>

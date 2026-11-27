@@ -12,6 +12,7 @@ import {
   type UpdateProductBrandRequest,
 } from '@quaxly/shared';
 import type { Observable } from 'rxjs';
+import { queryParams } from '../../../shared/list/http-params';
 
 const API = '/api/product-brands';
 
@@ -33,6 +34,29 @@ export class ProductBrandsApiService {
           }
         : undefined;
     });
+  }
+
+  /**
+   * Active brand items matching `q()` (product, brand or SKU), by product name: one
+   * page of the API's maximum size, for pickers. Idle while `enabled()` is false.
+   */
+  search(
+    q: () => string,
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<ProductBrandList | undefined> {
+    return httpResource<ProductBrandList>(() =>
+      enabled()
+        ? {
+            url: API,
+            params: queryParams({
+              q: q() || undefined,
+              status: 'active',
+              sort: 'productName',
+              pageSize: MAX_PAGE_SIZE,
+            }),
+          }
+        : undefined,
+    );
   }
 
   /** 400: product or brand missing or deactivated; 409: brand already used, or SKU taken. */

@@ -17,6 +17,8 @@ import { ProfileModule } from '../features/profile/profile.module';
 import { QueueModule } from '../core/queue';
 import { RedisModule } from '../core/redis';
 import { RolesModule } from '../features/roles';
+import { StockModule } from '../features/stock';
+import { StockTransfersModule } from '../features/stock-transfers';
 import { SupplierPricesModule } from '../features/supplier-prices';
 import { SuppliersModule } from '../features/suppliers';
 import { UsersModule } from '../features/users/users.module';
@@ -48,6 +50,8 @@ import { ZodSerializationExceptionFilter } from './zod-serialization-exception.f
     ProductsModule,
     ProductBrandsModule,
     SupplierPricesModule,
+    StockModule,
+    StockTransfersModule,
     HealthModule,
   ],
   controllers: [AppController],

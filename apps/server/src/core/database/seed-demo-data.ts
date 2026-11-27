@@ -4,7 +4,7 @@
  * Idempotent: a record is skipped when one with the same name (case-insensitive)
  * already exists, so edits and deletions made in the app are left alone.
  */
-import { inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from './database.types';
 import * as schema from './schema';
 
@@ -365,6 +365,222 @@ async function seedCatalogue(db: Database) {
   });
 }
 
+/**
+ * Opening stock: a stock-count adjustment per (active item, active warehouse) pair
+ * with a made-up quantity, recorded by the first superadmin. Skipped once any stock movement exists.
+ */
+async function seedStock(db: Database): Promise<number> {
+  const [{ movements }] = await db
+    .select({ movements: count() })
+    .from(schema.stockMovements);
+  if (movements > 0) return 0;
+
+  const [admin] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.isSuperadmin, true))
+    .orderBy(asc(schema.users.createdAt))
+    .limit(1);
+  if (!admin) return 0;
+
+  const [warehouses, items] = await Promise.all([
+    db
+      .select({ id: schema.warehouses.id })
+      .from(schema.warehouses)
+      .where(isNull(schema.warehouses.deactivatedAt))
+      .orderBy(asc(schema.warehouses.name)),
+    db
+      .select({ id: schema.productBrands.id })
+      .from(schema.productBrands)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productBrands.productId))
+      .where(
+        and(isNull(schema.productBrands.deactivatedAt), isNull(schema.products.deactivatedAt)),
+      )
+      .orderBy(asc(schema.productBrands.createdAt), asc(schema.productBrands.id)),
+  ]);
+
+  const levels: Array<typeof schema.stockLevels.$inferInsert> = [];
+  const openings: Array<typeof schema.stockMovements.$inferInsert> = [];
+  for (const [i, item] of items.entries()) {
+    for (const [j, warehouse] of warehouses.entries()) {
+      // Deterministic spread: some pairs empty, some low, some well stocked.
+      const quantity = (i * 7 + j * 13) % 41;
+      if (quantity === 0 && (i + j) % 3 !== 0) continue;
+      const reorderLevel = i % 3 === 0 ? '10' : null;
+      levels.push({
+        warehouseId: warehouse.id,
+        productBrandId: item.id,
+        quantity: String(quantity),
+        reorderLevel,
+      });
+      if (quantity > 0) {
+        openings.push({
+          warehouseId: warehouse.id,
+          productBrandId: item.id,
+          type: 'adjustment',
+          reason: 'count',
+          quantity: String(quantity),
+          balanceAfter: String(quantity),
+          note: 'Opening stock count',
+          createdById: admin.id,
+          createdAt: daysAgo(14 - ((i + j) % 14)),
+        });
+      }
+    }
+  }
+  await db.transaction(async (tx) => {
+    if (levels.length) await tx.insert(schema.stockLevels).values(levels);
+    if (openings.length) await tx.insert(schema.stockMovements).values(openings);
+  });
+  return openings.length;
+}
+
+/** Statuses a demo transfer passes through, in order. */
+const TRANSFER_FLOW = ['pending', 'approved', 'picked_up', 'delivered', 'received'] as const;
+type DemoStatus = (typeof TRANSFER_FLOW)[number] | 'cancelled';
+
+/**
+ * A few demo transfer requests, one per workflow status, written the way the stock
+ * transfers service would: approved/picked up/delivered ones hold a reservation at the
+ * source; the received one has its out and in movements. Skipped if any exist.
+ */
+async function seedTransfers(db: Database): Promise<number> {
+  const [{ transfers }] = await db
+    .select({ transfers: count() })
+    .from(schema.stockTransfers);
+  if (transfers > 0) return 0;
+
+  const [admin] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.isSuperadmin, true))
+    .orderBy(asc(schema.users.createdAt))
+    .limit(1);
+  const warehouses = await db
+    .select({ id: schema.warehouses.id })
+    .from(schema.warehouses)
+    .where(isNull(schema.warehouses.deactivatedAt))
+    .orderBy(asc(schema.warehouses.name));
+  if (!admin || warehouses.length < 2) return 0;
+
+  const plans: Array<{ status: DemoStatus; from: number; to: number }> = [
+    { status: 'pending', from: 0, to: 1 },
+    { status: 'approved', from: 1, to: 0 },
+    { status: 'picked_up', from: 0, to: 1 },
+    { status: 'delivered', from: 1, to: 0 },
+    { status: 'received', from: 0, to: 1 },
+    { status: 'cancelled', from: 1, to: 0 },
+  ];
+
+  let created = 0;
+  for (const [n, plan] of plans.entries()) {
+    const from = warehouses[plan.from % warehouses.length].id;
+    const to = warehouses[plan.to % warehouses.length].id;
+    await db.transaction(async (tx) => {
+      // Items with enough free stock at the source, different for every transfer.
+      const levels = await tx
+        .select({
+          productBrandId: schema.stockLevels.productBrandId,
+          quantity: schema.stockLevels.quantity,
+          reserved: schema.stockLevels.reserved,
+        })
+        .from(schema.stockLevels)
+        .where(
+          and(
+            eq(schema.stockLevels.warehouseId, from),
+            sql`${schema.stockLevels.quantity} - ${schema.stockLevels.reserved} >= 8`,
+          ),
+        )
+        .orderBy(asc(schema.stockLevels.productBrandId))
+        .offset(Math.floor(n / 2) * 2)
+        .limit(2);
+      if (!levels.length) return;
+      const items = levels.map((l, i) => ({
+        productBrandId: l.productBrandId,
+        quantity: String(2 + ((n + i) % 4)),
+      }));
+
+      const started = daysAgo(12 - n * 2);
+      const at = (step: number) => new Date(started.getTime() + step * 3_600_000 * 6);
+      const eta = plan.status === 'received' ? at(3) : daysAgo(-(2 + n));
+      const steps: DemoStatus[] =
+        plan.status === 'cancelled'
+          ? ['pending', 'cancelled']
+          : [...TRANSFER_FLOW.slice(0, TRANSFER_FLOW.indexOf(plan.status) + 1)];
+
+      const [transfer] = await tx
+        .insert(schema.stockTransfers)
+        .values({
+          fromWarehouseId: from,
+          toWarehouseId: to,
+          status: plan.status,
+          note: n % 2 === 0 ? 'Restock for the weekend rush' : null,
+          estimatedDeliveryAt: steps.includes('approved') ? eta : null,
+          requestedById: admin.id,
+          createdAt: started,
+          updatedAt: at(steps.length - 1),
+        })
+        .returning({ id: schema.stockTransfers.id, number: schema.stockTransfers.number });
+      await tx
+        .insert(schema.stockTransferItems)
+        .values(items.map((i) => ({ ...i, transferId: transfer.id })));
+      await tx.insert(schema.stockTransferEvents).values(
+        steps.map((status, i) => ({
+          transferId: transfer.id,
+          fromStatus: i === 0 ? null : steps[i - 1],
+          toStatus: status,
+          actorId: admin.id,
+          note: status === 'cancelled' ? 'Requested by mistake' : null,
+          estimatedDeliveryAt: status === 'approved' ? eta : null,
+          createdAt: at(i),
+        })),
+      );
+
+      const reserving = ['approved', 'picked_up', 'delivered'].includes(plan.status);
+      for (const item of items) {
+        const key = and(
+          eq(schema.stockLevels.productBrandId, item.productBrandId),
+          eq(schema.stockLevels.warehouseId, from),
+        );
+        if (reserving) {
+          await tx
+            .update(schema.stockLevels)
+            .set({ reserved: sql`${schema.stockLevels.reserved} + ${item.quantity}::numeric` })
+            .where(key);
+        }
+        if (plan.status !== 'received') continue;
+        const note = `TR-${String(transfer.number).padStart(5, '0')}`;
+        const [out] = await tx
+          .update(schema.stockLevels)
+          .set({ quantity: sql`${schema.stockLevels.quantity} - ${item.quantity}::numeric` })
+          .where(key)
+          .returning({ balance: schema.stockLevels.quantity });
+        const [arrived] = await tx
+          .insert(schema.stockLevels)
+          .values({ warehouseId: to, productBrandId: item.productBrandId, quantity: item.quantity })
+          .onConflictDoUpdate({
+            target: [schema.stockLevels.warehouseId, schema.stockLevels.productBrandId],
+            set: { quantity: sql`${schema.stockLevels.quantity} + excluded.quantity` },
+          })
+          .returning({ balance: schema.stockLevels.quantity });
+        const leg = {
+          productBrandId: item.productBrandId,
+          transferId: transfer.id,
+          note,
+          createdById: admin.id,
+          createdAt: at(steps.length - 1),
+        };
+        await tx.insert(schema.stockMovements).values([
+          { ...leg, warehouseId: from, type: 'transfer_out', quantity: `-${item.quantity}`, balanceAfter: out.balance },
+          { ...leg, warehouseId: to, type: 'transfer_in', quantity: item.quantity, balanceAfter: arrived.balance },
+        ]);
+      }
+      created++;
+    });
+  }
+  return created;
+}
+
 async function existingNames(
   db: Database,
   table: typeof schema.warehouses | typeof schema.brands | typeof schema.suppliers,
@@ -437,9 +653,11 @@ export async function seedDemoData(db: Database): Promise<void> {
   }
 
   const catalogue = await seedCatalogue(db);
+  const openings = await seedStock(db);
+  const transfers = await seedTransfers(db);
 
   console.log(
     `Demo data: ${warehouses.length} warehouses, ${brands.length} brands, ${suppliers.length} suppliers, ` +
-      `${catalogue.products} products (${catalogue.items} brand items) added`,
+      `${catalogue.products} products (${catalogue.items} brand items), ${openings} opening stock counts, ${transfers} stock transfers added`,
   );
 }

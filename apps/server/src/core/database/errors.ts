@@ -21,3 +21,12 @@ export function isForeignKeyViolation(err: unknown): boolean {
   const { code } = pgError(err);
   return code === '23503' || code === '23001';
 }
+
+/**
+ * True for a Postgres check-constraint violation (code 23514), possibly wrapped by
+ * Drizzle. With `constraint`, only when that check constraint was violated.
+ */
+export function isCheckViolation(err: unknown, constraint?: string): boolean {
+  const e = pgError(err);
+  return e.code === '23514' && (!constraint || e.constraint === constraint);
+}

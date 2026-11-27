@@ -33,5 +33,5 @@ paths:
 
 - Column names are camelCase in TypeScript; `casing: 'snake_case'` (in `drizzle.config.ts` and the Drizzle client) maps them to snake_case in SQL — don't pass explicit column names.
 - Timestamps use `timestamp({ withTimezone: true })`; spread `...timestamps` from `_columns.ts` for `createdAt` / `updatedAt`.
-- One file per domain area in `src/core/database/schema/`, re-exported from `src/core/database/schema/index.ts`.
+- One file per table (with its relations and row type) in `src/core/database/schema/`, re-exported from `src/core/database/schema/index.ts`. Older files holding several tables (e.g. `products.ts`) predate this; leave them unless asked to split them.
 - Schema changes go through migrations: `npm exec nx run server:db-generate`, then `npm exec nx run server:db-migrate`. Never edit an applied migration.

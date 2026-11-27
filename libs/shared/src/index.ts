@@ -15,4 +15,8 @@ export * from './lib/brands/brands.schemas';
 export * from './lib/suppliers/suppliers.schemas';
 export * from './lib/categories/categories.schemas';
 export * from './lib/products/products.schemas';
+export * from './lib/stock/stock-quantity.schemas';
+export * from './lib/stock/stock-levels.schemas';
+export * from './lib/stock/stock-movements.schemas';
+export * from './lib/stock/stock-transfers.schemas';
 export * from './lib/health/health.schemas';

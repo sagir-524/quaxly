@@ -1,0 +1,52 @@
+<form [formRoot]="approveForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>Approve {{ number }}</h2>
+    <p hlmDialogDescription>
+      The items are reserved at {{ ctx.transfer.fromWarehouse.name }} until the transfer is received or cancelled.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <div hlmField>
+      <label hlmFieldLabel for="approve-eta">Estimated delivery</label>
+      <input
+        hlmInput
+        id="approve-eta"
+        type="datetime-local"
+        class="sm:max-w-64"
+        [min]="minEta"
+        [formField]="approveForm.estimatedDeliveryAt"
+      />
+      <hlm-field-error validator="required">Enter the estimated delivery date and time.</hlm-field-error>
+      <hlm-field-error validator="future">Pick a time in the future.</hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="approve-note">
+        Comment <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <textarea hlmTextarea id="approve-note" rows="2" [formField]="approveForm.note"></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ approveForm.note().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+  </div>
+
+  <div hlmDialogFooter>
+    <button hlmBtn type="button" variant="outline" hlmDialogClose [disabled]="approveForm().submitting()">
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="approveForm().submitting()">
+      @if (approveForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } Approve and reserve
+    </button>
+  </div>
+</form>

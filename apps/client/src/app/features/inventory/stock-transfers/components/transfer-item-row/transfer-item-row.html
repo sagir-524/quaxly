@@ -1,0 +1,51 @@
+@let f = field();
+@let i = index() + 1;
+<fieldset class="flex flex-col gap-4 rounded-md border p-4">
+  <legend class="sr-only">Item {{ i }}</legend>
+  <div class="flex items-center justify-between gap-2">
+    <span class="text-sm font-medium" aria-hidden="true">Item {{ i }}</span>
+    @if (removable()) {
+    <button
+      hlmBtn
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      [attr.aria-label]="'Remove item ' + i"
+      (click)="remove.emit()"
+    >
+      <ng-icon name="lucideTrash2" />
+    </button>
+    }
+  </div>
+
+  <app-stock-item-field
+    [fieldId]="'transfer-item-' + i"
+    [field]="f.productBrandId"
+    [pickers]="pickers"
+  />
+
+  <div hlmField>
+    <label hlmFieldLabel [for]="'transfer-quantity-' + i">
+      Quantity @if (pickers.unit()) {<span class="text-muted-foreground font-normal">({{ pickers.unit() }})</span>}
+    </label>
+    <input
+      hlmInput
+      inputmode="decimal"
+      autocomplete="off"
+      placeholder="0"
+      class="sm:max-w-48"
+      [id]="'transfer-quantity-' + i"
+      [formField]="f.quantity"
+    />
+    @if (atSource(); as a) {
+    <p hlmFieldDescription aria-live="polite">
+      Available at the source: {{ a.available | number: '1.0-3' }} {{ pickers.unit() }}
+      @if (a.reserved > 0) { ({{ a.reserved | number: '1.0-3' }} reserved) }
+      @if (exceedsAvailable()) {
+      → <span class="text-destructive font-medium">more than is available; approval will fail unless stock arrives</span>
+      }
+    </p>
+    }
+    <hlm-field-error validator="standardSchema">{{ f.quantity().errors() | schemaError }}</hlm-field-error>
+  </div>
+</fieldset>

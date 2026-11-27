@@ -177,10 +177,20 @@ export class ProductBrandsService {
 
   /** Permanently deletes the item with its supplier prices. */
   async delete(id: string): Promise<void> {
-    const [row] = await this.db
-      .delete(productBrands)
-      .where(eq(productBrands.id, id))
-      .returning({ id: productBrands.id });
+    let row: { id: string } | undefined;
+    try {
+      [row] = await this.db
+        .delete(productBrands)
+        .where(eq(productBrands.id, id))
+        .returning({ id: productBrands.id });
+    } catch (err) {
+      if (isForeignKeyViolation(err)) {
+        throw new ConflictException(
+          'This item has stock history; deactivate it instead',
+        );
+      }
+      throw err;
+    }
     if (!row) throw new NotFoundException(NOT_FOUND);
     this.logger.log({ productBrandId: id }, 'Product item deleted');
   }

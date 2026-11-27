@@ -2,7 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideArrowLeftRight,
   lucideBox,
+  lucideBoxes,
   lucideChevronRight,
   lucideFolderTree,
   lucideLibrary,
@@ -87,6 +89,20 @@ const NAV: readonly NavEntry[] = [
     children: [
       {
         kind: 'link',
+        label: 'Stock',
+        path: '/inventory/stock',
+        icon: 'lucideBoxes',
+        permission: 'stock.view',
+      },
+      {
+        kind: 'link',
+        label: 'Transfers',
+        path: '/inventory/transfers',
+        icon: 'lucideArrowLeftRight',
+        permission: 'stock-transfers.view',
+      },
+      {
+        kind: 'link',
         label: 'Warehouses',
         path: '/inventory/warehouses',
         icon: 'lucideWarehouse',
@@ -149,7 +165,9 @@ const NAV: readonly NavEntry[] = [
   ],
   providers: [
     provideIcons({
+      lucideArrowLeftRight,
       lucideBox,
+      lucideBoxes,
       lucideChevronRight,
       lucideFolderTree,
       lucideLibrary,
