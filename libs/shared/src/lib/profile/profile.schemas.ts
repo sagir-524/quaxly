@@ -1,23 +1,7 @@
 import * as z from 'zod/mini';
-import {
-  named,
-  optionalText,
-  personNameSchema,
-  requiredText,
-} from '../common/common.schemas';
+import { addressResponseSchema, addressSchema } from '../addresses/addresses.schemas';
+import { blankToNull, named, optionalText, personNameSchema } from '../common/common.schemas';
 import { BIO_MAX_LENGTH } from '../common/constants';
-
-/** Trimmed; an empty string becomes null before the inner schema runs. */
-const blankToNull = <T extends z.ZodMiniType<unknown, string>>(inner: T) =>
-  z.nullable(
-    z.pipe(
-      z.pipe(
-        z.string().check(z.trim()),
-        z.transform((v: string) => (v === '' ? null : v)),
-      ),
-      z.nullable(inner),
-    ),
-  );
 
 /** E.164 phone number, e.g. +8801712345678 (spaces, dashes and brackets are removed). */
 export const phoneSchema = z.pipe(
@@ -47,28 +31,6 @@ export const optionalHttpsUrlSchema = blankToNull(
 
 export const bioSchema = optionalText(BIO_MAX_LENGTH);
 
-export const addressSchema = named(
-  z.object({
-    label: z.optional(optionalText(100)),
-    line1: requiredText('Enter the street address.', 200),
-    line2: z.optional(optionalText(200)),
-    city: requiredText('Enter the city.', 100),
-    state: z.optional(optionalText(100)),
-    postalCode: z.optional(optionalText(20)),
-    country: z
-      .string()
-      .check(
-        z.trim(),
-        z.toUpperCase(),
-        z.minLength(1, { error: 'Enter the country code.', abort: true }),
-        z.regex(/^[A-Z]{2}$/, 'Use a 2-letter country code, e.g. BD.'),
-      ),
-  }),
-  'Address',
-);
-export type Address = z.output<typeof addressSchema>;
-export type AddressInput = z.input<typeof addressSchema>;
-
 /** GET /api/profile — the signed-in user's own profile. */
 export const profileSchema = named(
   z.object({
@@ -81,17 +43,7 @@ export const profileSchema = named(
     linkedinUrl: z.nullable(z.url()),
     xUrl: z.nullable(z.url()),
     instagramUrl: z.nullable(z.url()),
-    address: z.nullable(
-      z.object({
-        label: z.nullable(z.string()),
-        line1: z.string(),
-        line2: z.nullable(z.string()),
-        city: z.string(),
-        state: z.nullable(z.string()),
-        postalCode: z.nullable(z.string()),
-        country: z.string(),
-      }),
-    ),
+    address: z.nullable(addressResponseSchema),
   }),
   'Profile',
 );

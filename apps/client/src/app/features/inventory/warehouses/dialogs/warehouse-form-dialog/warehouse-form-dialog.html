@@ -1,0 +1,86 @@
+<form [formRoot]="warehouseForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>{{ editing ? 'Edit warehouse' : 'Create warehouse' }}</h2>
+    <p hlmDialogDescription>
+      A warehouse is a place where stock is kept.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div class="flex max-h-[60vh] flex-col gap-6 overflow-y-auto pe-1">
+    <div hlmFieldGroup>
+      <div hlmField>
+        <label hlmFieldLabel for="warehouse-name">Name</label>
+        <input
+          hlmInput
+          id="warehouse-name"
+          autocomplete="off"
+          [formField]="warehouseForm.name"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ warehouseForm.name().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="warehouse-description">
+          Details <span class="text-muted-foreground font-normal">(optional)</span>
+        </label>
+        <textarea
+          hlmTextarea
+          id="warehouse-description"
+          rows="3"
+          [formField]="warehouseForm.description"
+        ></textarea>
+        <hlm-field-error validator="standardSchema">
+          {{ warehouseForm.description().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="warehouse-phone">
+          Phone <span class="text-muted-foreground font-normal">(optional)</span>
+        </label>
+        <input
+          hlmInput
+          id="warehouse-phone"
+          type="tel"
+          autocomplete="off"
+          placeholder="+8801712345678"
+          [formField]="warehouseForm.phone"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ warehouseForm.phone().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+    </div>
+
+    <fieldset hlmFieldSet>
+      <legend hlmFieldLegend variant="label">Address</legend>
+      <app-address-fields idPrefix="warehouse-address" [field]="warehouseForm.address" />
+    </fieldset>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="warehouseForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="warehouseForm().submitting()">
+      @if (warehouseForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Create warehouse' }}
+    </button>
+  </div>
+</form>

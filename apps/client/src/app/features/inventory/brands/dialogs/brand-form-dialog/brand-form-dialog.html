@@ -1,0 +1,100 @@
+<form [formRoot]="brandForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>{{ editing ? 'Edit brand' : 'Create brand' }}</h2>
+    <p hlmDialogDescription>The brand products are sold under.</p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <div hlmField>
+      <label hlmFieldLabel for="brand-name">Name</label>
+      <input hlmInput id="brand-name" autocomplete="off" [formField]="brandForm.name" />
+      <hlm-field-error validator="standardSchema">
+        {{ brandForm.name().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="brand-logo">
+        Logo URL <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <div class="flex items-center gap-3">
+        <hlm-avatar class="rounded-md">
+          @if (logoPreview(); as src) {
+          <img hlmAvatarImage [src]="src" alt="" class="object-contain" />
+          }
+          <span hlmAvatarFallback class="rounded-md">
+            <ng-icon name="lucideTag" aria-hidden="true" />
+          </span>
+        </hlm-avatar>
+        <input
+          hlmInput
+          id="brand-logo"
+          type="url"
+          autocomplete="off"
+          placeholder="https://…"
+          class="flex-1"
+          [formField]="brandForm.logoUrl"
+        />
+      </div>
+      <hlm-field-error validator="standardSchema">
+        {{ brandForm.logoUrl().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="brand-website">
+        Website <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <input
+        hlmInput
+        id="brand-website"
+        type="url"
+        autocomplete="off"
+        placeholder="https://…"
+        [formField]="brandForm.websiteUrl"
+      />
+      <hlm-field-error validator="standardSchema">
+        {{ brandForm.websiteUrl().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="brand-description">
+        Details <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <textarea
+        hlmTextarea
+        id="brand-description"
+        rows="3"
+        [formField]="brandForm.description"
+      ></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ brandForm.description().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="brandForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="brandForm().submitting()">
+      @if (brandForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Create brand' }}
+    </button>
+  </div>
+</form>

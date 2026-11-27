@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { AuthModule } from '../features/auth';
+import { BrandsModule } from '../features/brands';
 import { AppConfigModule } from '../core/config';
 import { DatabaseModule } from '../core/database';
 import { HealthModule } from '../features/health/health.module';
@@ -13,7 +14,9 @@ import { ProfileModule } from '../features/profile/profile.module';
 import { QueueModule } from '../core/queue';
 import { RedisModule } from '../core/redis';
 import { RolesModule } from '../features/roles';
+import { SuppliersModule } from '../features/suppliers';
 import { UsersModule } from '../features/users/users.module';
+import { WarehousesModule } from '../features/warehouses';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ZodSerializationExceptionFilter } from './zod-serialization-exception.filter';
@@ -34,6 +37,9 @@ import { ZodSerializationExceptionFilter } from './zod-serialization-exception.f
     ProfileModule,
     RolesModule,
     UsersModule,
+    WarehousesModule,
+    BrandsModule,
+    SuppliersModule,
     HealthModule,
   ],
   controllers: [AppController],

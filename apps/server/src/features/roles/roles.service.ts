@@ -34,9 +34,11 @@ import {
   Database,
   type DbExecutor,
   InjectDb,
+  isUniqueViolation,
   likePattern,
   orderBy,
   pageOffset,
+  statusFilter,
 } from '../../core/database';
 import {
   permissions,
@@ -69,11 +71,7 @@ export class RolesService {
             ilike(roles.description, likePattern(query.q)),
           )
         : undefined,
-      query.status === 'active'
-        ? isNull(roles.deactivatedAt)
-        : query.status === 'deactivated'
-          ? isNotNull(roles.deactivatedAt)
-          : undefined,
+      statusFilter(roles.deactivatedAt, query.status),
     );
 
     const sortColumns: Record<RoleSortColumn, AnyColumn | SQL> = {
@@ -296,9 +294,4 @@ function toRole(row: RoleRow, perms: Permission[], users: number): Role {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  const cause = (err as { cause?: { code?: string } })?.cause ?? err;
-  return (cause as { code?: string })?.code === '23505';
 }

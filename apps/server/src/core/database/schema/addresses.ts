@@ -4,7 +4,8 @@ import { id, timestamps } from './_columns';
 
 /**
  * A postal address. Owner-agnostic: tables that need an address reference it with an FK
- * (`profiles.addressId` today; warehouses, delivery addresses, … later).
+ * (`profiles`, `warehouses` and `suppliers` today). Each address belongs to one owner,
+ * which deletes it when the address is removed or the owner is deleted.
  */
 export const addresses = pgTable(
   'addresses',

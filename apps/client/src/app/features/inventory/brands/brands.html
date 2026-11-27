@@ -1,0 +1,196 @@
+<section class="flex flex-col gap-6" aria-labelledby="brands-title">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h1 id="brands-title" class="text-2xl font-semibold tracking-tight">Brands</h1>
+      <p class="text-muted-foreground text-sm">The brands your products are sold under.</p>
+    </div>
+    <button *appCan="'brands.manage'" hlmBtn (click)="create()">
+      <ng-icon name="lucidePlus" aria-hidden="true" />
+      Create brand
+    </button>
+  </header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <app-search-input
+      label="Search brands"
+      placeholder="Search by name or details…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="deactivated">Deactivated</option>
+    </hlm-native-select>
+  </div>
+
+  @if (brands.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load brands</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="brands.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (brands.hasValue() && !brands.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideTag" />
+      </div>
+      <h2 hlmEmptyTitle>No brands found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Create a brand to start organising your products. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="brands.isLoading()">
+      <caption class="sr-only">Brands</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="name" [list]="list">Name</th>
+          <th hlmTh>Website</th>
+          <th hlmTh>Status</th>
+          <th hlmTh appSortHeader="createdAt" [list]="list">Created</th>
+          <th hlmTh appSortHeader="updatedAt" [list]="list">Updated</th>
+          @if (canManage()) {
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!brands.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-8 w-48" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-32" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          @if (canManage()) {
+          <td hlmTd></td>
+          }
+        </tr>
+        }
+        } @else {
+        @for (brand of brands.value().items; track brand.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <div class="flex items-center gap-3">
+              <hlm-avatar size="sm" class="rounded-md">
+                @if (brand.logoUrl) {
+                <img hlmAvatarImage [src]="brand.logoUrl" alt="" class="object-contain" />
+                }
+                <span hlmAvatarFallback class="rounded-md">
+                  <ng-icon name="lucideTag" aria-hidden="true" />
+                </span>
+              </hlm-avatar>
+              <div class="flex min-w-0 flex-col">
+                <span class="font-medium">{{ brand.name }}</span>
+                @if (brand.description) {
+                <span class="text-muted-foreground max-w-xs truncate text-xs">
+                  {{ brand.description }}
+                </span>
+                }
+              </div>
+            </div>
+          </td>
+          <td hlmTd>
+            @if (brand.websiteUrl) {
+            <a
+              [href]="brand.websiteUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline-offset-4 hover:underline"
+            >
+              {{ host(brand.websiteUrl) }}
+              <span class="sr-only">(opens in a new tab)</span>
+            </a>
+            } @else {
+            <span class="text-muted-foreground">—</span>
+            }
+          </td>
+          <td hlmTd>
+            @if (brand.status === 'active') {
+            <span hlmBadge variant="outline">Active</span>
+            } @else {
+            <span hlmBadge variant="secondary">Deactivated</span>
+            }
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ brand.createdAt | date: 'mediumDate' }}
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ brand.updatedAt | date: 'mediumDate' }}
+          </td>
+          @if (canManage()) {
+          <td hlmTd class="text-end">
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for ' + brand.name"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-56">
+                <button hlmDropdownMenuItem (triggered)="edit(brand)">
+                  <ng-icon name="lucidePencil" />
+                  Edit
+                </button>
+                @if (brand.status === 'active') {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(brand)">
+                  <ng-icon name="lucideArchiveX" />
+                  Deactivate
+                </button>
+                } @else {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(brand)">
+                  <ng-icon name="lucideArchiveRestore" />
+                  Activate
+                </button>
+                }
+                <hlm-dropdown-menu-separator />
+                <button
+                  hlmDropdownMenuItem
+                  variant="destructive"
+                  (triggered)="delete(brand)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                  Delete permanently
+                </button>
+              </hlm-dropdown-menu>
+            </ng-template>
+          </td>
+          }
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (brands.hasValue()) {
+  @let page = brands.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

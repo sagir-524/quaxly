@@ -1,0 +1,157 @@
+<form [formRoot]="supplierForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>{{ editing ? 'Edit supplier' : 'Create supplier' }}</h2>
+    <p hlmDialogDescription>A company you buy products from.</p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div class="flex max-h-[60vh] flex-col gap-6 overflow-y-auto pe-1">
+    <div hlmFieldGroup class="grid gap-4 sm:grid-cols-2">
+      <div hlmField class="sm:col-span-2">
+        <label hlmFieldLabel for="supplier-name">Name</label>
+        <input
+          hlmInput
+          id="supplier-name"
+          autocomplete="off"
+          [formField]="supplierForm.name"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ supplierForm.name().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="supplier-contact">
+          Contact person <span class="text-muted-foreground font-normal">(optional)</span>
+        </label>
+        <input
+          hlmInput
+          id="supplier-contact"
+          autocomplete="off"
+          [formField]="supplierForm.contactName"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ supplierForm.contactName().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="supplier-email">
+          Email <span class="text-muted-foreground font-normal">(optional)</span>
+        </label>
+        <input
+          hlmInput
+          id="supplier-email"
+          type="email"
+          autocomplete="off"
+          [formField]="supplierForm.email"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ supplierForm.email().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="supplier-phone">
+          Phone <span class="text-muted-foreground font-normal">(optional)</span>
+        </label>
+        <input
+          hlmInput
+          id="supplier-phone"
+          type="tel"
+          autocomplete="off"
+          placeholder="+8801712345678"
+          [formField]="supplierForm.phone"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ supplierForm.phone().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="supplier-website">
+          Website <span class="text-muted-foreground font-normal">(optional)</span>
+        </label>
+        <input
+          hlmInput
+          id="supplier-website"
+          type="url"
+          autocomplete="off"
+          placeholder="https://…"
+          [formField]="supplierForm.websiteUrl"
+        />
+        <hlm-field-error validator="standardSchema">
+          {{ supplierForm.websiteUrl().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+
+      <div hlmField class="sm:col-span-2">
+        <label hlmFieldLabel for="supplier-notes">
+          Notes <span class="text-muted-foreground font-normal">(optional)</span>
+        </label>
+        <textarea
+          hlmTextarea
+          id="supplier-notes"
+          rows="3"
+          [formField]="supplierForm.notes"
+        ></textarea>
+        <hlm-field-error validator="standardSchema">
+          {{ supplierForm.notes().errors() | schemaError }}
+        </hlm-field-error>
+      </div>
+    </div>
+
+    @if (withAddress()) {
+    <fieldset hlmFieldSet>
+      <div class="flex items-center justify-between gap-2">
+        <legend hlmFieldLegend variant="label">Address</legend>
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="sm"
+          (click)="setWithAddress(false)"
+        >
+          <ng-icon name="lucideX" aria-hidden="true" />
+          Remove address
+        </button>
+      </div>
+      <app-address-fields idPrefix="supplier-address" [field]="supplierForm.address" />
+    </fieldset>
+    } @else {
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="self-start"
+      (click)="setWithAddress(true)"
+    >
+      <ng-icon name="lucideMapPin" aria-hidden="true" />
+      Add address
+    </button>
+    }
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="supplierForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="supplierForm().submitting()">
+      @if (supplierForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Create supplier' }}
+    </button>
+  </div>
+</form>

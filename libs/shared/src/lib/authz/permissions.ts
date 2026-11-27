@@ -57,6 +57,42 @@ export const PERMISSIONS = {
     description: 'Create, edit, deactivate and delete roles.',
     requires: ['roles.view'],
   },
+  'warehouses.view': {
+    group: 'Warehouses',
+    label: 'View warehouses',
+    description: 'See warehouses and their addresses.',
+    requires: [],
+  },
+  'warehouses.manage': {
+    group: 'Warehouses',
+    label: 'Manage warehouses',
+    description: 'Create, edit, deactivate and delete warehouses.',
+    requires: ['warehouses.view'],
+  },
+  'brands.view': {
+    group: 'Brands',
+    label: 'View brands',
+    description: 'See brands and their details.',
+    requires: [],
+  },
+  'brands.manage': {
+    group: 'Brands',
+    label: 'Manage brands',
+    description: 'Create, edit, deactivate and delete brands.',
+    requires: ['brands.view'],
+  },
+  'suppliers.view': {
+    group: 'Suppliers',
+    label: 'View suppliers',
+    description: 'See suppliers and their contact details.',
+    requires: [],
+  },
+  'suppliers.manage': {
+    group: 'Suppliers',
+    label: 'Manage suppliers',
+    description: 'Create, edit, deactivate and delete suppliers.',
+    requires: ['suppliers.view'],
+  },
 } as const satisfies Record<string, PermissionDef>;
 
 export type Permission = keyof typeof PERMISSIONS;

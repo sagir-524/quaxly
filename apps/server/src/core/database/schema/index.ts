@@ -7,3 +7,6 @@ export * from './notifications';
 export * from './addresses';
 export * from './profiles';
 export * from './roles';
+export * from './warehouses';
+export * from './brands';
+export * from './suppliers';

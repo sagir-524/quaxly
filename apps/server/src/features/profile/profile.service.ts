@@ -2,12 +2,8 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type { Profile, UpdateProfile } from '@quaxly/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { Database, InjectDb } from '../../core/database';
-import {
-  type Address,
-  addresses,
-  profiles,
-  users,
-} from '../../core/database/schema';
+import { profiles, users } from '../../core/database/schema';
+import { deleteAddress, toAddressResponse, upsertAddress } from '../addresses';
 
 /** The signed-in user's own profile: user fields + the optional profile row + its address. */
 @Injectable()
@@ -34,7 +30,7 @@ export class ProfileService {
       linkedinUrl: profile?.linkedinUrl ?? null,
       xUrl: profile?.xUrl ?? null,
       instagramUrl: profile?.instagramUrl ?? null,
-      address: profile?.address ? toAddress(profile.address) : null,
+      address: profile?.address ? toAddressResponse(profile.address) : null,
     };
   }
 
@@ -63,27 +59,7 @@ export class ProfileService {
         orphanedAddressId = addressId;
         addressId = null;
       } else if (address !== undefined) {
-        const values = {
-          label: address.label ?? null,
-          line1: address.line1,
-          line2: address.line2 ?? null,
-          city: address.city,
-          state: address.state ?? null,
-          postalCode: address.postalCode ?? null,
-          country: address.country,
-        };
-        if (addressId) {
-          await tx
-            .update(addresses)
-            .set(values)
-            .where(eq(addresses.id, addressId));
-        } else {
-          const [row] = await tx
-            .insert(addresses)
-            .values(values)
-            .returning({ id: addresses.id });
-          addressId = row.id;
-        }
+        addressId = await upsertAddress(tx, addressId, address);
       }
 
       const hasProfileChanges =
@@ -99,23 +75,11 @@ export class ProfileService {
       }
 
       if (orphanedAddressId) {
-        await tx.delete(addresses).where(eq(addresses.id, orphanedAddressId));
+        await deleteAddress(tx, orphanedAddressId);
       }
     });
 
     this.logger.log({ userId }, 'Profile updated');
     return this.get(userId);
   }
-}
-
-function toAddress(a: Address): NonNullable<Profile['address']> {
-  return {
-    label: a.label,
-    line1: a.line1,
-    line2: a.line2,
-    city: a.city,
-    state: a.state,
-    postalCode: a.postalCode,
-    country: a.country,
-  };
 }

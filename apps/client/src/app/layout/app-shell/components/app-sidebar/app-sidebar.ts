@@ -5,9 +5,13 @@ import {
   lucideChevronRight,
   lucideLayoutDashboard,
   lucideMail,
+  lucidePackage,
   lucideShieldCheck,
+  lucideTag,
+  lucideTruck,
   lucideUserCog,
   lucideUsers,
+  lucideWarehouse,
 } from '@ng-icons/lucide';
 import type { Permission } from '@quaxly/shared';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
@@ -72,6 +76,35 @@ const NAV: readonly NavEntry[] = [
       },
     ],
   },
+  {
+    kind: 'group',
+    label: 'Inventory',
+    icon: 'lucidePackage',
+    basePath: '/inventory',
+    children: [
+      {
+        kind: 'link',
+        label: 'Warehouses',
+        path: '/inventory/warehouses',
+        icon: 'lucideWarehouse',
+        permission: 'warehouses.view',
+      },
+      {
+        kind: 'link',
+        label: 'Brands',
+        path: '/inventory/brands',
+        icon: 'lucideTag',
+        permission: 'brands.view',
+      },
+      {
+        kind: 'link',
+        label: 'Suppliers',
+        path: '/inventory/suppliers',
+        icon: 'lucideTruck',
+        permission: 'suppliers.view',
+      },
+    ],
+  },
 ];
 
 /**
@@ -94,9 +127,13 @@ const NAV: readonly NavEntry[] = [
       lucideChevronRight,
       lucideLayoutDashboard,
       lucideMail,
+      lucidePackage,
       lucideShieldCheck,
+      lucideTag,
+      lucideTruck,
       lucideUserCog,
       lucideUsers,
+      lucideWarehouse,
     }),
   ],
   // Let <hlm-sidebar> sit directly in the wrapper's flex row.

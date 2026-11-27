@@ -29,6 +29,13 @@
       "when": 1795773157473,
       "tag": "0003_roles_and_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795782111763,
+      "tag": "0004_warehouses_brands_suppliers",
+      "breakpoints": true
     }
   ]
 }

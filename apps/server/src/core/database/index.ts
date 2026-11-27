@@ -4,3 +4,4 @@ export * from './database.types';
 export * from './inject-db.decorator';
 export * from './permission-catalogue';
 export * from './list-query';
+export * from './errors';

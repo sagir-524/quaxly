@@ -121,6 +121,45 @@ export const appRoutes: Route[] = [
           },
         ],
       },
+      {
+        path: 'inventory',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'warehouses' },
+          {
+            path: 'warehouses',
+            title: 'Warehouses · Quaxly',
+            data: { breadcrumb: 'Warehouses', permissions: ['warehouses.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            loadComponent: () =>
+              import('./features/inventory/warehouses/warehouses').then(
+                (m) => m.Warehouses,
+              ),
+          },
+          {
+            path: 'brands',
+            title: 'Brands · Quaxly',
+            data: { breadcrumb: 'Brands', permissions: ['brands.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            loadComponent: () =>
+              import('./features/inventory/brands/brands').then(
+                (m) => m.Brands,
+              ),
+          },
+          {
+            path: 'suppliers',
+            title: 'Suppliers · Quaxly',
+            data: { breadcrumb: 'Suppliers', permissions: ['suppliers.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            loadComponent: () =>
+              import('./features/inventory/suppliers/suppliers').then(
+                (m) => m.Suppliers,
+              ),
+          },
+        ],
+      },
     ],
   },
   { path: '**', redirectTo: '' },

@@ -1,5 +1,5 @@
+import { addressSchema } from '../addresses/addresses.schemas';
 import {
-  addressSchema,
   optionalHttpsUrlSchema,
   optionalPhoneSchema,
   updateProfileRequestSchema,

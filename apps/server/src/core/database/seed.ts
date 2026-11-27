@@ -6,14 +6,16 @@
  *   SEED_SUPERADMIN_PASSWORD. Every other user joins via invitation.
  * - Syncs the permission catalogue (the server also does this on startup) and makes
  *   sure the system roles exist with their permissions.
+ * - Adds dummy warehouses, brands and suppliers (skipping names that already exist).
  */
-import { PERMISSION_KEYS, PERMISSIONS } from '@quaxly/shared';
+import { type Permission, PERMISSION_KEYS, PERMISSIONS } from '@quaxly/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { hashPassword } from '../crypto';
 import { syncPermissionCatalogue } from './permission-catalogue';
+import { seedDemoData } from './seed-demo-data';
 import * as schema from './schema';
 
 try {
@@ -36,7 +38,14 @@ const SYSTEM_ROLES = [
   {
     name: 'User Admin',
     description: 'Manages users, invitations and roles.',
-    permissions: PERMISSION_KEYS,
+    permissions: [
+      'users.view',
+      'users.manage',
+      'invitations.view',
+      'invitations.manage',
+      'roles.view',
+      'roles.manage',
+    ] satisfies Permission[],
   },
 ];
 
@@ -104,6 +113,8 @@ async function main() {
       });
       console.log(`System role "${role.name}" ensured`);
     }
+
+    await seedDemoData(db);
   } finally {
     await pool.end();
   }

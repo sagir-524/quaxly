@@ -7,7 +7,7 @@ import { inject, Service } from '@angular/core';
 import type { AdminUser, AdminUserList, UserSortColumn } from '@quaxly/shared';
 import type { Observable } from 'rxjs';
 import type { ListQueryParams } from '../../../shared/list/list-query';
-import { queryParams } from './http-params';
+import { queryParams } from '../../../shared/list/http-params';
 
 const API = '/api/users';
 

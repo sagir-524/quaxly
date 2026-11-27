@@ -38,6 +38,18 @@ export const optionalText = (max: number) =>
     ),
   );
 
+/** Trimmed; an empty string becomes null before the inner schema runs. */
+export const blankToNull = <T extends z.ZodMiniType<unknown, string>>(inner: T) =>
+  z.nullable(
+    z.pipe(
+      z.pipe(
+        z.string().check(z.trim()),
+        z.transform((v: string) => (v === '' ? null : v)),
+      ),
+      z.nullable(inner),
+    ),
+  );
+
 /**
  * Trimmed and lowercased, then validated: emails are stored and compared lowercased.
  * (Trim must come first, or surrounding spaces would fail the email check.)
@@ -71,6 +83,13 @@ export const newPasswordSchema = z
     ),
   );
 
+/** Optional contact email (blank → null). */
+export const optionalEmailSchema = blankToNull(
+  z
+    .email('Enter a valid email address.')
+    .check(z.maxLength(254, 'Use at most 254 characters.')),
+);
+
 export const personNameSchema = requiredText('Enter your name.', 100);
 
 /** Timestamps travel as ISO 8601 strings in JSON. */
@@ -87,6 +106,19 @@ export interface ApiErrorResponse {
   /** Machine-readable reason, e.g. `AuthzErrorCode` on 403 responses. */
   code?: string;
 }
+
+// ── Soft-deletable records ───────────────────────────────────────────────────
+
+/** Derived from `deactivatedAt`: deactivated records are soft-deleted (and reversible). */
+export const recordStatusSchema = z.enum(['active', 'deactivated']);
+export type RecordStatus = z.infer<typeof recordStatusSchema>;
+
+/** PATCH /api/<records>/:id/status */
+export const updateStatusRequestSchema = named(
+  z.object({ active: z.boolean() }),
+  'UpdateStatusRequest',
+);
+export type UpdateStatusRequest = z.input<typeof updateStatusRequestSchema>;
 
 // ── Lists: search, sort, pagination ─────────────────────────────────────────
 

@@ -1,0 +1,204 @@
+<section class="flex flex-col gap-6" aria-labelledby="suppliers-title">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h1 id="suppliers-title" class="text-2xl font-semibold tracking-tight">Suppliers</h1>
+      <p class="text-muted-foreground text-sm">The companies you buy products from.</p>
+    </div>
+    <button *appCan="'suppliers.manage'" hlmBtn (click)="create()">
+      <ng-icon name="lucidePlus" aria-hidden="true" />
+      Create supplier
+    </button>
+  </header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <app-search-input
+      label="Search suppliers"
+      placeholder="Search by name, contact, email, phone or city…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="deactivated">Deactivated</option>
+    </hlm-native-select>
+  </div>
+
+  @if (suppliers.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load suppliers</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="suppliers.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (suppliers.hasValue() && !suppliers.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideSupplier" />
+      </div>
+      <h2 hlmEmptyTitle>No suppliers found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Add a supplier to start tracking who you buy from. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="suppliers.isLoading()">
+      <caption class="sr-only">Suppliers</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="name" [list]="list">Name</th>
+          <th hlmTh appSortHeader="contactName" [list]="list">Contact</th>
+          <th hlmTh appSortHeader="city" [list]="list">Address</th>
+          <th hlmTh>Status</th>
+          <th hlmTh appSortHeader="createdAt" [list]="list">Created</th>
+          <th hlmTh appSortHeader="updatedAt" [list]="list">Updated</th>
+          @if (canManage()) {
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!suppliers.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-8 w-48" /></td>
+          <td hlmTd><hlm-skeleton class="h-8 w-40" /></td>
+          <td hlmTd><hlm-skeleton class="h-8 w-32" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          @if (canManage()) {
+          <td hlmTd></td>
+          }
+        </tr>
+        }
+        } @else {
+        @for (supplier of suppliers.value().items; track supplier.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <span class="font-medium">{{ supplier.name }}</span>
+              @if (supplier.notes) {
+              <span class="text-muted-foreground max-w-xs truncate text-xs">
+                {{ supplier.notes }}
+              </span>
+              }
+            </div>
+          </td>
+          <td hlmTd>
+            @if (supplier.contactName || supplier.email || supplier.phone) {
+            <div class="flex min-w-0 flex-col">
+              <span>{{ supplier.contactName ?? '—' }}</span>
+              @if (supplier.email) {
+              <a
+                class="text-muted-foreground max-w-xs truncate text-xs underline-offset-4 hover:underline"
+                [href]="'mailto:' + supplier.email"
+                >{{ supplier.email }}</a
+              >
+              }
+              @if (supplier.phone) {
+              <span class="text-muted-foreground text-xs">{{ supplier.phone }}</span>
+              }
+            </div>
+            } @else {
+            <span class="text-muted-foreground">—</span>
+            }
+          </td>
+          <td hlmTd>
+            @if (supplier.address; as address) {
+            <div class="flex min-w-0 flex-col">
+              <span>{{ address.city }}, {{ address.country }}</span>
+              <span class="text-muted-foreground max-w-xs truncate text-xs">
+                {{ address.line1 }}
+              </span>
+            </div>
+            } @else {
+            <span class="text-muted-foreground">—</span>
+            }
+          </td>
+          <td hlmTd>
+            @if (supplier.status === 'active') {
+            <span hlmBadge variant="outline">Active</span>
+            } @else {
+            <span hlmBadge variant="secondary">Deactivated</span>
+            }
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ supplier.createdAt | date: 'mediumDate' }}
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ supplier.updatedAt | date: 'mediumDate' }}
+          </td>
+          @if (canManage()) {
+          <td hlmTd class="text-end">
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for ' + supplier.name"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-56">
+                <button hlmDropdownMenuItem (triggered)="edit(supplier)">
+                  <ng-icon name="lucidePencil" />
+                  Edit
+                </button>
+                @if (supplier.status === 'active') {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(supplier)">
+                  <ng-icon name="lucideArchiveX" />
+                  Deactivate
+                </button>
+                } @else {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(supplier)">
+                  <ng-icon name="lucideArchiveRestore" />
+                  Activate
+                </button>
+                }
+                <hlm-dropdown-menu-separator />
+                <button
+                  hlmDropdownMenuItem
+                  variant="destructive"
+                  (triggered)="delete(supplier)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                  Delete permanently
+                </button>
+              </hlm-dropdown-menu>
+            </ng-template>
+          </td>
+          }
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (suppliers.hasValue()) {
+  @let page = suppliers.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>
