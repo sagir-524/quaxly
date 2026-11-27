@@ -2,13 +2,18 @@
  * Seeds the database. Idempotent — safe to run repeatedly.
  *   npm run db:seed        (= nx run server:db-seed, cwd apps/server)
  *
- * Creates the initial superadmin from SEED_SUPERADMIN_EMAIL / SEED_SUPERADMIN_NAME /
- * SEED_SUPERADMIN_PASSWORD. Every other user joins via invitation.
+ * - Creates the initial superadmin from SEED_SUPERADMIN_EMAIL / SEED_SUPERADMIN_NAME /
+ *   SEED_SUPERADMIN_PASSWORD. Every other user joins via invitation.
+ * - Syncs the permission catalogue (the server also does this on startup) and makes
+ *   sure the system roles exist with their permissions.
  */
+import { PERMISSION_KEYS, PERMISSIONS } from '@quaxly/shared';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { hashPassword } from '../crypto';
+import { syncPermissionCatalogue } from './permission-catalogue';
 import * as schema from './schema';
 
 try {
@@ -25,6 +30,15 @@ const env = z
     SEED_SUPERADMIN_PASSWORD: z.string().min(12),
   })
   .parse(process.env);
+
+/** Roles the seed keeps in place. Permissions are stored expanded. */
+const SYSTEM_ROLES = [
+  {
+    name: 'User Admin',
+    description: 'Manages users, invitations and roles.',
+    permissions: PERMISSION_KEYS,
+  },
+];
 
 async function main() {
   const pool = new Pool({ connectionString: env.DATABASE_URL });
@@ -47,6 +61,49 @@ async function main() {
         ? `Created superadmin ${env.SEED_SUPERADMIN_EMAIL} (${created.id})`
         : `Superadmin ${env.SEED_SUPERADMIN_EMAIL} already exists — skipped`,
     );
+
+    const { removedKeys } = await syncPermissionCatalogue(
+      db,
+      PERMISSION_KEYS.map((key) => ({ key, ...PERMISSIONS[key] })),
+    );
+    console.log(
+      `Permission catalogue synced (${PERMISSION_KEYS.length} permissions${
+        removedKeys.length ? `, removed: ${removedKeys.join(', ')}` : ''
+      })`,
+    );
+
+    for (const role of SYSTEM_ROLES) {
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(schema.roles)
+          .values({
+            name: role.name,
+            description: role.description,
+            isSystem: true,
+          })
+          .onConflictDoNothing();
+        const [row] = await tx
+          .select({ id: schema.roles.id })
+          .from(schema.roles)
+          .where(sql`lower(${schema.roles.name}) = ${role.name.toLowerCase()}`);
+        const perms = await tx
+          .select({ id: schema.permissions.id })
+          .from(schema.permissions)
+          .where(inArray(schema.permissions.key, role.permissions));
+        // Adds permissions the role is missing; never removes any an admin added.
+        await tx
+          .insert(schema.rolePermissions)
+          .values(perms.map((p) => ({ roleId: row.id, permissionId: p.id })))
+          .onConflictDoNothing();
+        await tx
+          .update(schema.roles)
+          .set({ isSystem: true })
+          .where(
+            and(eq(schema.roles.id, row.id), eq(schema.roles.isSystem, false)),
+          );
+      });
+      console.log(`System role "${role.name}" ensured`);
+    }
   } finally {
     await pool.end();
   }

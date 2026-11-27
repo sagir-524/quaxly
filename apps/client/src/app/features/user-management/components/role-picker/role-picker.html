@@ -1,0 +1,43 @@
+<fieldset hlmFieldSet>
+  <legend hlmFieldLegend variant="label">{{ legend() }}</legend>
+  <p hlmFieldDescription>
+    Users can only do what their roles allow. Without a role, they can't do anything.
+  </p>
+
+  @if (roles.isLoading() && !roles.hasValue()) {
+  <div class="flex flex-col gap-2">
+    <hlm-skeleton class="h-5 w-40" />
+    <hlm-skeleton class="h-5 w-48" />
+    <hlm-skeleton class="h-5 w-36" />
+  </div>
+  } @else if (roles.error()) {
+  <p class="text-destructive text-sm">Couldn't load roles.</p>
+  } @else if (!options().length) {
+  <p class="text-muted-foreground text-sm">
+    There are no active roles yet. Create one on the Roles page.
+  </p>
+  } @else {
+  <div hlmFieldGroup class="max-h-64 gap-3 overflow-y-auto" data-slot="checkbox-group">
+    @for (role of options(); track role.id) {
+    <div hlmField orientation="horizontal">
+      <hlm-checkbox
+        [inputId]="idPrefix() + '-' + role.id"
+        [checked]="isSelected(role.id)"
+        (checkedChange)="toggle(role.id, $event)"
+      />
+      <div hlmFieldContent>
+        <label hlmFieldLabel [for]="idPrefix() + '-' + role.id" class="font-normal">
+          {{ role.name }}
+          @if (role.status === 'deactivated') {
+          <span hlmBadge variant="outline">Deactivated</span>
+          }
+        </label>
+        @if (role.description) {
+        <p hlmFieldDescription>{{ role.description }}</p>
+        }
+      </div>
+    </div>
+    }
+  </div>
+  }
+</fieldset>

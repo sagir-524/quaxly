@@ -1,0 +1,185 @@
+<section class="flex flex-col gap-6" aria-labelledby="roles-title">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h1 id="roles-title" class="text-2xl font-semibold tracking-tight">Roles</h1>
+      <p class="text-muted-foreground text-sm">
+        A role is a set of permissions. Users can do only what their roles allow.
+      </p>
+    </div>
+    <button *appCan="'roles.manage'" hlmBtn (click)="create()">
+      <ng-icon name="lucidePlus" aria-hidden="true" />
+      Create role
+    </button>
+  </header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <app-search-input
+      label="Search roles"
+      placeholder="Search by name or description…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="deactivated">Deactivated</option>
+    </hlm-native-select>
+  </div>
+
+  @if (roles.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load roles</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="roles.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (roles.hasValue() && !roles.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideShieldCheck" />
+      </div>
+      <h2 hlmEmptyTitle>No roles found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Create a role to start giving people access. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="roles.isLoading()">
+      <caption class="sr-only">Roles</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="name" [list]="list">Name</th>
+          <th hlmTh>Permissions</th>
+          <th hlmTh appSortHeader="userCount" [list]="list">Users</th>
+          <th hlmTh>Status</th>
+          <th hlmTh appSortHeader="createdAt" [list]="list">Created</th>
+          @if (canManage()) {
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!roles.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-8 w-48" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-10" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-10" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          @if (canManage()) {
+          <td hlmTd></td>
+          }
+        </tr>
+        }
+        } @else {
+        @for (role of roles.value().items; track role.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <span class="flex items-center gap-2 font-medium">
+                {{ role.name }}
+                @if (role.isSystem) {
+                <span hlmBadge variant="outline">System</span>
+                }
+              </span>
+              @if (role.description) {
+              <span class="text-muted-foreground max-w-md truncate text-xs">
+                {{ role.description }}
+              </span>
+              }
+            </div>
+          </td>
+          <td hlmTd>{{ role.permissions.length }}</td>
+          <td hlmTd>{{ role.userCount }}</td>
+          <td hlmTd>
+            @if (role.status === 'active') {
+            <span hlmBadge variant="outline">Active</span>
+            } @else {
+            <span hlmBadge variant="secondary">Deactivated</span>
+            }
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ role.createdAt | date: 'mediumDate' }}
+          </td>
+          @if (canManage()) {
+          <td hlmTd class="text-end">
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for ' + role.name"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-56">
+                <button *appCan="'roles.manage'" hlmDropdownMenuItem (triggered)="edit(role)">
+                  <ng-icon name="lucidePencil" />
+                  Edit
+                </button>
+                @if (role.status === 'active') {
+                <button *appCan="'roles.manage'" hlmDropdownMenuItem (triggered)="toggleStatus(role)">
+                  <ng-icon name="lucideShieldOff" />
+                  Deactivate
+                </button>
+                } @else {
+                <button *appCan="'roles.manage'" hlmDropdownMenuItem (triggered)="toggleStatus(role)">
+                  <ng-icon name="lucideShield" />
+                  Activate
+                </button>
+                }
+                <hlm-dropdown-menu-separator />
+                @let blocker = deleteBlocker(role);
+                <button
+                  *appCan="'roles.manage'"
+                  hlmDropdownMenuItem
+                  variant="destructive"
+                  [disabled]="!!blocker"
+                  (triggered)="delete(role)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                  <span class="flex flex-col">
+                    Delete
+                    @if (blocker) {
+                    <span class="text-muted-foreground text-xs">{{ blocker }}</span>
+                    }
+                  </span>
+                </button>
+              </hlm-dropdown-menu>
+            </ng-template>
+          </td>
+          }
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (roles.hasValue()) {
+  @let page = roles.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

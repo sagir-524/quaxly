@@ -12,6 +12,8 @@ import { MailModule } from '../core/mail';
 import { ProfileModule } from '../features/profile/profile.module';
 import { QueueModule } from '../core/queue';
 import { RedisModule } from '../core/redis';
+import { RolesModule } from '../features/roles';
+import { UsersModule } from '../features/users/users.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ZodSerializationExceptionFilter } from './zod-serialization-exception.filter';
@@ -30,6 +32,8 @@ import { ZodSerializationExceptionFilter } from './zod-serialization-exception.f
     InvitationsModule,
     NotificationsModule,
     ProfileModule,
+    RolesModule,
+    UsersModule,
     HealthModule,
   ],
   controllers: [AppController],

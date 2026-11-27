@@ -14,6 +14,8 @@ describe('auth schemas', () => {
       name: 'A',
       isSuperadmin: false,
       avatarUrl: null,
+      roles: [],
+      permissions: ['roles.view'],
       passwordHash: 'secret',
     };
     expect(userSchema.parse(row)).not.toHaveProperty('passwordHash');

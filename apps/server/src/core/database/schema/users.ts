@@ -10,6 +10,7 @@ import { id, timestamps } from './_columns';
 import { invitations } from './invitations';
 import { notifications } from './notifications';
 import { profiles } from './profiles';
+import { userRoles } from './roles';
 
 export const users = pgTable(
   'users',
@@ -37,6 +38,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   acceptedInvitations: many(invitations, { relationName: 'acceptedBy' }),
   revokedInvitations: many(invitations, { relationName: 'revokedBy' }),
   notifications: many(notifications),
+  roles: many(userRoles, { relationName: 'userRoles' }),
 }));
 
 export type User = typeof users.$inferSelect;

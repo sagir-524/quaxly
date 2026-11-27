@@ -24,6 +24,8 @@ describe('UserMenu', () => {
     name: 'Ada Lovelace',
     isSuperadmin: false,
     avatarUrl: null,
+    roles: [],
+    permissions: [],
   });
   const logout = vi.fn().mockReturnValue(of(undefined));
 

@@ -20,6 +20,8 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ZodResponse } from 'nestjs-zod';
+import { PermissionService } from '../authz';
+import type { User as UserRow } from '../../core/database/schema';
 import { AuthCookiesService } from './auth-cookies.service';
 import { ReqId } from '../../core/logging';
 import {
@@ -45,7 +47,13 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly cookies: AuthCookiesService,
     private readonly passwordReset: PasswordResetService,
+    private readonly permissions: PermissionService,
   ) {}
+
+  /** The user with their roles and permissions: the client needs no extra request. */
+  private async userResponse(user: UserRow) {
+    return toUserDto(user, await this.permissions.getAccess(user));
+  }
 
   @Public()
   @UseGuards(LocalAuthGuard)
@@ -61,7 +69,7 @@ export class AuthController {
     const user = req.loginUser;
     if (!user) throw new UnauthorizedException();
     this.cookies.set(res, await this.auth.startSession(user));
-    return toUserDto(user);
+    return this.userResponse(user);
   }
 
   @Public()
@@ -86,7 +94,7 @@ export class AuthController {
     try {
       const { user, tokens } = await this.auth.refresh(session);
       this.cookies.set(res, tokens);
-      return toUserDto(user);
+      return this.userResponse(user);
     } catch (err) {
       this.cookies.clear(res);
       throw err;
@@ -115,7 +123,8 @@ export class AuthController {
   async me(@CurrentUser() current: AuthUser) {
     const user = await this.auth.findActiveUser(current.id);
     if (!user) throw new UnauthorizedException();
-    return toUserDto(user);
+    // The superadmin flag comes from the database, not the (possibly older) token.
+    return this.userResponse(user);
   }
 
   @Public()

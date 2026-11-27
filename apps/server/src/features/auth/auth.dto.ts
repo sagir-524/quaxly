@@ -21,13 +21,18 @@ export class ResetPasswordDto extends createZodDto(
   resetPasswordRequestSchema,
 ) {}
 
-/** Picks the public fields of a user row. */
-export function toUserDto(user: User): User {
+/** Picks the public fields of a user row and adds their roles and permissions. */
+export function toUserDto(
+  user: Pick<User, 'id' | 'email' | 'name' | 'isSuperadmin' | 'avatarUrl'>,
+  access: Pick<User, 'roles' | 'permissions'>,
+): User {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     isSuperadmin: user.isSuperadmin,
     avatarUrl: user.avatarUrl,
+    roles: access.roles,
+    permissions: access.permissions,
   };
 }

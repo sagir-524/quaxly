@@ -1,0 +1,27 @@
+<div hlmDialogHeader>
+  <h2 hlmDialogTitle>{{ ctx.title }}</h2>
+  <p hlmDialogDescription>{{ ctx.description }}</p>
+</div>
+
+@if (error(); as message) {
+<div hlmAlert variant="destructive">
+  <ng-icon name="lucideCircleAlert" />
+  <p hlmAlertDescription>{{ message }}</p>
+</div>
+}
+
+<div hlmDialogFooter>
+  <button hlmBtn variant="outline" hlmDialogClose [disabled]="busy()">
+    Cancel
+  </button>
+  <button
+    hlmBtn
+    [variant]="ctx.destructive ? 'destructive' : 'default'"
+    [disabled]="busy()"
+    (click)="confirm()"
+  >
+    @if (busy()) {
+    <hlm-spinner aria-hidden="true" />
+    } {{ ctx.confirmLabel }}
+  </button>
+</div>

@@ -12,7 +12,8 @@
   <hlm-sidebar-content>
     <hlm-sidebar-group>
       <ul hlmSidebarMenu>
-        @for (item of navItems; track item.path) {
+        @for (item of navItems(); track item.label) { @if (item.kind === 'link')
+        {
         <li hlmSidebarMenuItem>
           <a
             hlmSidebarMenuButton
@@ -28,7 +29,50 @@
             <span>{{ item.label }}</span>
           </a>
         </li>
-        }
+        } @else {
+        <li
+          hlmSidebarMenuItem
+          hlmCollapsible
+          class="group/collapsible"
+          [expanded]="isExpanded(item)"
+          (expandedChange)="setExpanded(item, $event)"
+        >
+          <button
+            hlmSidebarMenuButton
+            hlmCollapsibleTrigger
+            [closeMobileSidebarOnClick]="false"
+            [isActive]="collapsed() && isGroupActive(item)"
+            [tooltip]="item.label"
+            (click)="onGroupClick(item)"
+          >
+            <ng-icon [name]="item.icon" />
+            <span>{{ item.label }}</span>
+            <ng-icon
+              name="lucideChevronRight"
+              class="ms-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
+              aria-hidden="true"
+            />
+          </button>
+          <ul hlmSidebarMenuSub hlmCollapsibleContent>
+            @for (child of item.children; track child.path) {
+            <li hlmSidebarMenuSubItem>
+              <a
+                hlmSidebarMenuSubButton
+                closeMobileSidebarOnClick
+                [routerLink]="child.path"
+                routerLinkActive
+                #childRla="routerLinkActive"
+                [isActive]="childRla.isActive"
+                [attr.aria-current]="childRla.isActive ? 'page' : null"
+              >
+                <ng-icon [name]="child.icon" />
+                <span>{{ child.label }}</span>
+              </a>
+            </li>
+            }
+          </ul>
+        </li>
+        } }
       </ul>
     </hlm-sidebar-group>
   </hlm-sidebar-content>

@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { MailModule } from '../../core/mail';
+import { AuthzModule, PermissionsGuard } from '../authz';
 import { AuthCookiesService } from './auth-cookies.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -27,6 +28,7 @@ import { TokenService } from './token.service';
     // Secrets are passed per call (separate access/refresh secrets).
     JwtModule.register({}),
     MailModule.forFeature([PasswordResetMail]),
+    AuthzModule,
   ],
   controllers: [AuthController],
   providers: [
@@ -39,7 +41,9 @@ import { TokenService } from './token.service';
     JwtRefreshStrategy,
     LocalAuthGuard,
     JwtRefreshGuard,
+    // Order matters: authenticate first (sets req.user), then check permissions.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useExisting: PermissionsGuard },
   ],
   exports: [AuthService, AuthCookiesService, TokenService],
 })

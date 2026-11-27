@@ -1,6 +1,10 @@
 import { Route } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
+import {
+  permissionGuard,
+  permissionMatchGuard,
+} from './core/guards/permission.guard';
 
 /**
  * Two lazy-loaded layouts: AuthLayout for signed-out pages and AppShell for
@@ -8,6 +12,10 @@ import { guestGuard } from './core/guards/guest.guard';
  * The shell requires a session (authGuard). Signed-out pages send signed-in users
  * to the dashboard (guestGuard), except accept-invite, which must work even when
  * someone is signed in.
+ *
+ * Pages that need permissions declare them in `data.permissions` and use both
+ * permission guards: canMatch (before the lazy chunk loads) and canActivate.
+ * Without the permission: a warning toast and a redirect to the dashboard.
  */
 export const appRoutes: Route[] = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -70,6 +78,48 @@ export const appRoutes: Route[] = [
         data: { breadcrumb: 'Profile' },
         loadComponent: () =>
           import('./features/profile/profile').then((m) => m.Profile),
+      },
+      {
+        path: 'user-management',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'users' },
+          {
+            path: 'users',
+            title: 'Users · Quaxly',
+            data: { breadcrumb: 'Users', permissions: ['users.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            loadComponent: () =>
+              import('./features/user-management/users/users').then(
+                (m) => m.Users,
+              ),
+          },
+          {
+            path: 'invitations',
+            title: 'Invitations · Quaxly',
+            data: {
+              breadcrumb: 'Invitations',
+              permissions: ['invitations.view'],
+            },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            loadComponent: () =>
+              import('./features/user-management/invitations/invitations').then(
+                (m) => m.Invitations,
+              ),
+          },
+          {
+            path: 'roles',
+            title: 'Roles · Quaxly',
+            data: { breadcrumb: 'Roles', permissions: ['roles.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            loadComponent: () =>
+              import('./features/user-management/roles/roles').then(
+                (m) => m.Roles,
+              ),
+          },
+        ],
       },
     ],
   },

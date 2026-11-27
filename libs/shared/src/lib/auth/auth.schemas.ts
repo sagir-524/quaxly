@@ -4,6 +4,7 @@ import {
   named,
   newPasswordSchema,
 } from '../common/common.schemas';
+import { permissionSchema, roleRefSchema } from '../roles/roles.schemas';
 
 /** POST /api/auth/login */
 export const loginRequestSchema = named(
@@ -20,7 +21,11 @@ export const loginRequestSchema = named(
 );
 export type LoginRequest = z.input<typeof loginRequestSchema>;
 
-/** The user as returned by login, refresh, me and invitation accept. */
+/**
+ * The user as returned by login, refresh, me and invitation accept. Carries the
+ * user's active roles and effective permissions, so the client needs no extra request
+ * to decide what to show. Superadmins get every permission and no roles.
+ */
 export const userSchema = named(
   z.object({
     id: z.uuid(),
@@ -28,6 +33,8 @@ export const userSchema = named(
     name: z.string(),
     isSuperadmin: z.boolean(),
     avatarUrl: z.nullable(z.url()),
+    roles: z.array(roleRefSchema),
+    permissions: z.array(permissionSchema),
   }),
   'User',
 );

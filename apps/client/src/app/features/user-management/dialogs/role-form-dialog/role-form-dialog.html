@@ -1,0 +1,110 @@
+<form [formRoot]="roleForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>{{ editing ? 'Edit role' : 'Create role' }}</h2>
+    <p hlmDialogDescription>
+      @if (editing && editing.userCount) {
+      Changes apply right away to the {{ editing.userCount }}
+      {{ editing.userCount === 1 ? 'user' : 'users' }} with this role.
+      } @else {
+      Choose what people with this role can do.
+      }
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <div hlmField>
+      <label hlmFieldLabel for="role-name">Name</label>
+      <input
+        hlmInput
+        id="role-name"
+        autocomplete="off"
+        [formField]="roleForm.name"
+      />
+      <hlm-field-error validator="standardSchema">
+        {{ roleForm.name().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="role-description">Description (optional)</label>
+      <textarea
+        hlmTextarea
+        id="role-description"
+        rows="2"
+        [formField]="roleForm.description"
+      ></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ roleForm.description().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <fieldset hlmFieldSet>
+      <legend hlmFieldLegend variant="label">Permissions</legend>
+      <p hlmFieldDescription>
+        Permissions another permission depends on are selected automatically.
+      </p>
+      <div class="flex max-h-[40vh] flex-col gap-5 overflow-y-auto pe-1">
+        @for (group of groups; track group.name) {
+        <div class="flex flex-col gap-3" role="group" [attr.aria-label]="group.name">
+          <h3 class="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+            {{ group.name }}
+          </h3>
+          @for (key of group.permissions; track key) {
+          @let reason = lockedReason(key);
+          <div hlmField orientation="horizontal">
+            <hlm-checkbox
+              [inputId]="'perm-' + key"
+              [checked]="isSelected(key)"
+              [disabled]="!!reason"
+              [aria-describedby]="'perm-' + key + '-desc'"
+              (checkedChange)="toggle(key, $event)"
+            />
+            <div hlmFieldContent>
+              <label hlmFieldLabel [for]="'perm-' + key" class="font-normal">
+                {{ catalogue[key].label }}
+                @if (reason) {
+                <ng-icon name="lucideLock" size="12" aria-hidden="true" />
+                }
+              </label>
+              <p hlmFieldDescription [id]="'perm-' + key + '-desc'">
+                {{ catalogue[key].description }}
+                @if (reason) {
+                <span class="block">Required by: {{ reason }}</span>
+                }
+              </p>
+            </div>
+          </div>
+          }
+        </div>
+        }
+      </div>
+      <hlm-field-error validator="standardSchema">
+        {{ roleForm.permissions().errors() | schemaError }}
+      </hlm-field-error>
+    </fieldset>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="roleForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="roleForm().submitting()">
+      @if (roleForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Create role' }}
+    </button>
+  </div>
+</form>

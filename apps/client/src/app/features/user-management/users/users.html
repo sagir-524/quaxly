@@ -1,0 +1,202 @@
+<section class="flex flex-col gap-6" aria-labelledby="users-title">
+  <header class="flex flex-col gap-1">
+    <h1 id="users-title" class="text-2xl font-semibold tracking-tight">Users</h1>
+    <p class="text-muted-foreground text-sm">
+      Everyone with an account. New people join through
+      <span class="text-foreground">invitations</span>.
+    </p>
+  </header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <app-search-input
+      label="Search users"
+      placeholder="Search by name or email…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="disabled">Disabled</option>
+    </hlm-native-select>
+    @if (canFilterByRole()) {
+    <hlm-native-select
+      aria-label="Filter by role"
+      [value]="list.filters().roleId ?? ''"
+      (valueChange)="list.setFilter('roleId', $event ?? undefined)"
+    >
+      <option value="">All roles</option>
+      @if (roles.hasValue()) {
+      @for (role of roles.value().items; track role.id) {
+      <option [value]="role.id">{{ role.name }}</option>
+      }
+      }
+    </hlm-native-select>
+    }
+  </div>
+
+  @if (users.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load users</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="users.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (users.hasValue() && !users.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideUsers" />
+      </div>
+      <h2 hlmEmptyTitle>No users found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Nobody has joined yet. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="users.isLoading()">
+      <caption class="sr-only">Users</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="name" [list]="list">User</th>
+          <th hlmTh>Roles</th>
+          <th hlmTh>Status</th>
+          <th hlmTh appSortHeader="lastLoginAt" [list]="list">Last sign-in</th>
+          <th hlmTh appSortHeader="createdAt" [list]="list">Joined</th>
+          @if (canManage()) {
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!users.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-8 w-48" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-16" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-28" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-28" /></td>
+          @if (canManage()) {
+          <td hlmTd></td>
+          }
+        </tr>
+        }
+        } @else {
+        @for (user of users.value().items; track user.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <div class="flex items-center gap-3">
+              <hlm-avatar size="sm">
+                @if (user.avatarUrl) {
+                <img hlmAvatarImage [src]="user.avatarUrl" alt="" />
+                }
+                <span hlmAvatarFallback>{{ initials(user.name) }}</span>
+              </hlm-avatar>
+              <div class="flex min-w-0 flex-col">
+                <span class="truncate font-medium">
+                  {{ user.name }}
+                  @if (isMe(user)) {
+                  <span class="text-muted-foreground font-normal">(you)</span>
+                  }
+                </span>
+                <span class="text-muted-foreground truncate text-xs">{{ user.email }}</span>
+              </div>
+            </div>
+          </td>
+          <td hlmTd>
+            <div class="flex flex-wrap gap-1">
+              @if (user.isSuperadmin) {
+              <span hlmBadge>Superadmin</span>
+              } @else {
+              @for (role of user.roles; track role.id) {
+              <span hlmBadge variant="secondary">{{ role.name }}</span>
+              } @empty {
+              <span class="text-muted-foreground text-xs">No roles</span>
+              }
+              }
+            </div>
+          </td>
+          <td hlmTd>
+            @if (user.status === 'active') {
+            <span hlmBadge variant="outline">Active</span>
+            } @else {
+            <span hlmBadge variant="destructive">Disabled</span>
+            }
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ user.lastLoginAt ? (user.lastLoginAt | date: 'medium') : 'Never' }}
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ user.createdAt | date: 'mediumDate' }}
+          </td>
+          @if (canManage()) {
+          <td hlmTd class="text-end">
+            @if (isEditable(user)) {
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for ' + user.name"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-48">
+                <button *appCan="'users.manage'" hlmDropdownMenuItem (triggered)="manageRoles(user)">
+                  <ng-icon name="lucideShieldCheck" />
+                  Manage roles
+                </button>
+                @if (user.status === 'active') {
+                <button
+                  *appCan="'users.manage'"
+                  hlmDropdownMenuItem
+                  variant="destructive"
+                  (triggered)="toggleStatus(user)"
+                >
+                  <ng-icon name="lucideUserX" />
+                  Disable
+                </button>
+                } @else {
+                <button *appCan="'users.manage'" hlmDropdownMenuItem (triggered)="toggleStatus(user)">
+                  <ng-icon name="lucideUserCheck" />
+                  Enable
+                </button>
+                }
+              </hlm-dropdown-menu>
+            </ng-template>
+            }
+          </td>
+          }
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (users.hasValue()) {
+  @let page = users.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

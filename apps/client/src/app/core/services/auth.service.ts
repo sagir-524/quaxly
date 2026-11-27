@@ -1,13 +1,15 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
-import type {
-  AcceptInvitationRequest,
-  ForgotPasswordRequest,
-  InvitationPreview,
-  LoginRequest,
-  ResetPasswordRequest,
-  User,
+import {
+  type AcceptInvitationRequest,
+  can,
+  type ForgotPasswordRequest,
+  type InvitationPreview,
+  type LoginRequest,
+  type Permission,
+  type ResetPasswordRequest,
+  type User,
 } from '@quaxly/shared';
 import {
   catchError,
@@ -48,6 +50,30 @@ export class AuthService {
   readonly user = computed(() =>
     this.session.hasValue() ? this.session.value() : null,
   );
+
+  /** The signed-in user's active roles. Superadmins have none (they need none). */
+  readonly roles = computed(() => this.user()?.roles ?? []);
+
+  /** Effective permissions, from the same GET /api/auth/me response as the user. */
+  readonly permissions = computed(() => this.user()?.permissions ?? []);
+
+  /**
+   * True when the signed-in user holds every given permission (superadmins hold
+   * all). Reads signals, so it's reactive in templates, computed() and effects.
+   * UI only: the API enforces the same permissions.
+   */
+  can(...permissions: Permission[]): boolean {
+    const user = this.user();
+    return !!user && can(user, ...permissions);
+  }
+
+  /**
+   * Re-reads GET /api/auth/me, e.g. after the server says the user's roles changed.
+   * The current user stays available while it loads.
+   */
+  reloadSession(): void {
+    if (this.user()) this.session.reload();
+  }
 
   /** False until GET /api/auth/me has answered (or the session was set locally). */
   readonly sessionChecked = computed(() => {

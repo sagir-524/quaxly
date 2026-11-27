@@ -7,7 +7,7 @@ describe('invitation schemas', () => {
   it('normalizes the invitee email', () => {
     expect(
       createInvitationRequestSchema.parse({ email: '  Jane@Example.COM ' }),
-    ).toEqual({ email: 'jane@example.com' });
+    ).toEqual({ email: 'jane@example.com', roleIds: [] });
   });
 
   it('requires a password of at least 12 characters on accept', () => {

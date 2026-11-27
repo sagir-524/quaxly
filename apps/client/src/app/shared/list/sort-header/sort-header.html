@@ -1,0 +1,14 @@
+<button
+  type="button"
+  class="hover:text-foreground focus-visible:ring-ring/50 -ms-2 inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 outline-none focus-visible:ring-3"
+  [class.text-foreground]="active()"
+  (click)="toggle()"
+>
+  <ng-content />
+  <ng-icon
+    [name]="icon()"
+    size="14"
+    [class.opacity-40]="!active()"
+    aria-hidden="true"
+  />
+</button>

@@ -6,3 +6,4 @@ export * from './invitations';
 export * from './notifications';
 export * from './addresses';
 export * from './profiles';
+export * from './roles';

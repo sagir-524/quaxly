@@ -14,4 +14,14 @@ export class RealtimeService {
   emitToUser(userId: string, event: string, payload: unknown): void {
     this.gateway.server.to(userRoom(userId)).emit(event, payload);
   }
+
+  /** `emitToUser` for several users at once. */
+  emitToUsers(
+    userIds: readonly string[],
+    event: string,
+    payload: unknown,
+  ): void {
+    if (!userIds.length) return;
+    this.gateway.server.to(userIds.map(userRoom)).emit(event, payload);
+  }
 }

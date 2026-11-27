@@ -9,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { id, timestamps } from './_columns';
+import { invitationRoles } from './roles';
 import { users } from './users';
 
 export const invitations = pgTable(
@@ -67,7 +68,8 @@ export const invitations = pgTable(
   ],
 );
 
-export const invitationsRelations = relations(invitations, ({ one }) => ({
+export const invitationsRelations = relations(invitations, ({ one, many }) => ({
+  roles: many(invitationRoles),
   invitedBy: one(users, {
     fields: [invitations.invitedById],
     references: [users.id],

@@ -12,6 +12,8 @@ const USER: User = {
   name: 'Ada',
   isSuperadmin: false,
   avatarUrl: null,
+  roles: [],
+  permissions: [],
 };
 
 describe('Login', () => {

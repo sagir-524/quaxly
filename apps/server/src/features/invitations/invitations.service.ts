@@ -4,26 +4,62 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, gt, isNull, lte, SQL, sql } from 'drizzle-orm';
+import {
+  type AnyColumn,
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  ilike,
+  isNull,
+  lte,
+  or,
+  SQL,
+  sql,
+} from 'drizzle-orm';
 import { generateToken, hashPassword, hashToken } from '../../core/crypto';
 import { AppConfigService } from '../../core/config';
-import { Database, InjectDb } from '../../core/database';
-import { invitations, User, users } from '../../core/database/schema';
+import {
+  Database,
+  InjectDb,
+  likePattern,
+  orderBy,
+  pageOffset,
+} from '../../core/database';
+import {
+  invitationRoles,
+  invitations,
+  User,
+  userRoles,
+  users,
+} from '../../core/database/schema';
 import { MailService } from '../../core/mail';
 import {
   type CreatedNotification,
   NotificationsService,
 } from '../notifications';
+import { RolesService } from '../roles';
 import { InvitationMail } from './invitation.mail';
+import type { ListInvitationsQueryDto } from './invitations.dto';
 import type {
   Invitation,
+  InvitationList,
   InvitationPreview,
+  InvitationSortColumn,
   InvitationStatus,
+  RoleRef,
   UserRef,
 } from '@quaxly/shared';
 
 const INVALID_INVITATION = 'This invitation is invalid or has expired';
 const userRef = { columns: { id: true, name: true, email: true } } as const;
+const withRelations = {
+  invitedBy: userRef,
+  acceptedBy: userRef,
+  revokedBy: userRef,
+  roles: { with: { role: { columns: { id: true, name: true } } } },
+} as const;
 
 @Injectable()
 export class InvitationsService {
@@ -34,14 +70,17 @@ export class InvitationsService {
     private readonly config: AppConfigService,
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
+    private readonly roles: RolesService,
   ) {}
 
   async create(
     inviterId: string,
-    input: { email: string; name?: string },
+    input: { email: string; name?: string; roleIds?: string[] },
     reqId?: string,
   ): Promise<Invitation> {
     const email = input.email.toLowerCase();
+    const roleIds = [...new Set(input.roleIds ?? [])];
+    await this.roles.assertRolesExist(this.db, roleIds);
 
     const existingUser = await this.db.query.users.findFirst({
       columns: { id: true },
@@ -76,6 +115,13 @@ export class InvitationsService {
             invitedById: inviterId,
           })
           .returning({ id: invitations.id });
+        if (roleIds.length) {
+          await tx
+            .insert(invitationRoles)
+            .values(
+              roleIds.map((roleId) => ({ invitationId: row.id, roleId })),
+            );
+        }
         return row.id;
       });
     } catch (err) {
@@ -109,19 +155,51 @@ export class InvitationsService {
     return invitation;
   }
 
-  async list(status?: InvitationStatus): Promise<Invitation[]> {
-    const rows = await this.db.query.invitations.findMany({
-      where: status ? statusFilter(status) : undefined,
-      orderBy: desc(invitations.createdAt),
-      with: { invitedBy: userRef, acceptedBy: userRef, revokedBy: userRef },
-    });
-    return rows.map(toInvitation);
+  /** Superadmins see every invitation; everyone else only the ones they sent. */
+  async list(
+    query: ListInvitationsQueryDto,
+    viewer: Viewer,
+  ): Promise<InvitationList> {
+    const where = and(
+      visibleTo(viewer),
+      query.status ? statusFilter(query.status) : undefined,
+      query.q
+        ? or(
+            ilike(invitations.email, likePattern(query.q)),
+            ilike(invitations.name, likePattern(query.q)),
+          )
+        : undefined,
+    );
+    const sortColumns: Record<InvitationSortColumn, AnyColumn | SQL> = {
+      email: invitations.email,
+      createdAt: invitations.createdAt,
+      expiresAt: invitations.expiresAt,
+    };
+    const [rows, [{ total }]] = await Promise.all([
+      this.db.query.invitations.findMany({
+        where,
+        orderBy: [
+          orderBy(sortColumns[query.sort], query.order),
+          asc(invitations.id),
+        ],
+        limit: query.pageSize,
+        offset: pageOffset(query.page, query.pageSize),
+        with: withRelations,
+      }),
+      this.db.select({ total: count() }).from(invitations).where(where),
+    ]);
+    return {
+      items: rows.map(toInvitation),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async getById(id: string): Promise<Invitation> {
     const row = await this.db.query.invitations.findFirst({
       where: eq(invitations.id, id),
-      with: { invitedBy: userRef, acceptedBy: userRef, revokedBy: userRef },
+      with: withRelations,
     });
     if (!row) throw new NotFoundException('Invitation not found');
     return toInvitation(row);
@@ -194,6 +272,21 @@ export class InvitationsService {
           .set({ acceptedAt: new Date(), acceptedById: user.id })
           .where(eq(invitations.id, invitation.id));
 
+        // The roles chosen when inviting become the new user's roles.
+        const granted = await tx
+          .select({ roleId: invitationRoles.roleId })
+          .from(invitationRoles)
+          .where(eq(invitationRoles.invitationId, invitation.id));
+        if (granted.length) {
+          await tx.insert(userRoles).values(
+            granted.map((g) => ({
+              userId: user.id,
+              roleId: g.roleId,
+              grantedById: invitation.invitedById,
+            })),
+          );
+        }
+
         // Same transaction: the notification exists if and only if the accept committed.
         const notification = await this.notifications.create(tx, {
           recipientId: invitation.invitedById,
@@ -265,16 +358,21 @@ export class InvitationsService {
     this.logger.log({ invitationId }, 'Invitation declined');
   }
 
-  async revoke(id: string, revokedById: string): Promise<void> {
+  /**
+   * Superadmins can revoke any open invitation; everyone else only their own.
+   * Someone else's invitation is reported as not found, so its existence isn't revealed.
+   */
+  async revoke(id: string, revoker: Viewer): Promise<void> {
+    const revokedById = revoker.id;
     const [row] = await this.db
       .update(invitations)
       .set({ revokedAt: new Date(), revokedById })
-      .where(and(eq(invitations.id, id), isOpen()))
+      .where(and(eq(invitations.id, id), visibleTo(revoker), isOpen()))
       .returning({ id: invitations.id });
     if (!row) {
       const exists = await this.db.query.invitations.findFirst({
         columns: { id: true },
-        where: eq(invitations.id, id),
+        where: and(eq(invitations.id, id), visibleTo(revoker)),
       });
       if (!exists) throw new NotFoundException('Invitation not found');
       throw new ConflictException(
@@ -284,6 +382,16 @@ export class InvitationsService {
     this.logger.log({ invitationId: id, revokedById }, 'Invitation revoked');
   }
 }
+
+/** Who's asking (`AuthUser` satisfies it). */
+interface Viewer {
+  id: string;
+  isSuperadmin: boolean;
+}
+
+/** Invitations the viewer may see and act on. */
+const visibleTo = (viewer: Viewer) =>
+  viewer.isSuperadmin ? undefined : eq(invitations.invitedById, viewer.id);
 
 const sameEmail = (email: string) =>
   sql`lower(${invitations.email}) = ${email}`;
@@ -336,6 +444,7 @@ function toInvitation(row: {
   invitedBy: UserRef;
   acceptedBy: UserRef | null;
   revokedBy: UserRef | null;
+  roles: { role: RoleRef }[];
 }): Invitation {
   return {
     id: row.id,
@@ -350,6 +459,9 @@ function toInvitation(row: {
     declinedAt: row.declinedAt?.toISOString() ?? null,
     revokedBy: row.revokedBy,
     revokedAt: row.revokedAt?.toISOString() ?? null,
+    roles: row.roles
+      .map((r) => r.role)
+      .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 

@@ -3,10 +3,13 @@ import { userRefSchema } from '../auth/auth.schemas';
 import {
   emailSchema,
   isoDateTimeSchema,
+  listQueryShape,
   named,
   newPasswordSchema,
+  paginatedSchema,
   personNameSchema,
 } from '../common/common.schemas';
+import { roleRefSchema } from '../roles/roles.schemas';
 
 const invitationTokenSchema = z
   .string()
@@ -28,6 +31,9 @@ export const createInvitationRequestSchema = named(
     name: z.optional(personNameSchema).register(z.globalRegistry, {
       description: 'Suggested display name for the invitee',
     }),
+    roleIds: z._default(z.array(z.uuid()), []).register(z.globalRegistry, {
+      description: 'Roles the new user gets when they accept',
+    }),
   }),
   'CreateInvitationRequest',
 );
@@ -35,9 +41,19 @@ export type CreateInvitationRequest = z.input<
   typeof createInvitationRequestSchema
 >;
 
-/** GET /api/invitations?status= */
+export const INVITATION_SORT_COLUMNS = [
+  'email',
+  'createdAt',
+  'expiresAt',
+] as const;
+export type InvitationSortColumn = (typeof INVITATION_SORT_COLUMNS)[number];
+
+/** GET /api/invitations */
 export const listInvitationsQuerySchema = named(
-  z.object({ status: z.optional(invitationStatusSchema) }),
+  z.object({
+    ...listQueryShape(INVITATION_SORT_COLUMNS, 'createdAt', 'desc'),
+    status: z.optional(invitationStatusSchema),
+  }),
   'ListInvitationsQuery',
 );
 export type ListInvitationsQuery = z.input<typeof listInvitationsQuerySchema>;
@@ -88,15 +104,18 @@ export const invitationSchema = named(
     declinedAt: z.nullable(isoDateTimeSchema),
     revokedBy: z.nullable(userRefSchema),
     revokedAt: z.nullable(isoDateTimeSchema),
+    /** Roles the invitee gets on accept. */
+    roles: z.array(roleRefSchema),
   }),
   'Invitation',
 );
 export type Invitation = z.infer<typeof invitationSchema>;
 
-export const invitationListSchema = named(
-  z.array(invitationSchema),
+export const invitationListSchema = paginatedSchema(
+  invitationSchema,
   'InvitationList',
 );
+export type InvitationList = z.infer<typeof invitationListSchema>;
 
 /** Response of POST /api/invitations/verify: what the accept page shows. */
 export const invitationPreviewSchema = named(

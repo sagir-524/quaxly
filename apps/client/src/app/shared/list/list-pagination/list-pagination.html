@@ -1,0 +1,39 @@
+<nav
+  class="flex items-center justify-between gap-4 text-sm"
+  aria-label="Pagination"
+>
+  <p class="text-muted-foreground" aria-live="polite">
+    @if (total()) {
+    Showing {{ from() }}–{{ to() }} of {{ total() }}
+    } @else {
+    No results
+    }
+  </p>
+  @if (pageCount() > 1) {
+  <div class="flex items-center gap-2">
+    <button
+      hlmBtn
+      variant="outline"
+      size="sm"
+      [disabled]="page() <= 1"
+      (click)="pageChange.emit(page() - 1)"
+    >
+      <ng-icon name="lucideChevronLeft" aria-hidden="true" />
+      Previous
+    </button>
+    <span class="text-muted-foreground">
+      Page {{ page() }} of {{ pageCount() }}
+    </span>
+    <button
+      hlmBtn
+      variant="outline"
+      size="sm"
+      [disabled]="page() >= pageCount()"
+      (click)="pageChange.emit(page() + 1)"
+    >
+      Next
+      <ng-icon name="lucideChevronRight" aria-hidden="true" />
+    </button>
+  </div>
+  }
+</nav>

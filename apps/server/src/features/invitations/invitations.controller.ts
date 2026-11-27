@@ -30,6 +30,7 @@ import {
   UserDto,
 } from '../auth';
 import { ReqId } from '../../core/logging';
+import { PermissionService, RequirePermission } from '../authz';
 import {
   AcceptInvitationDto,
   CreateInvitationDto,
@@ -49,10 +50,12 @@ export class InvitationsController {
     private readonly invitations: InvitationsService,
     private readonly auth: AuthService,
     private readonly cookies: AuthCookiesService,
+    private readonly permissions: PermissionService,
   ) {}
 
   @Post()
   @ApiCookieAuth()
+  @RequirePermission('invitations.manage')
   @ZodResponse({
     status: HttpStatus.CREATED,
     type: InvitationDto,
@@ -70,9 +73,14 @@ export class InvitationsController {
 
   @Get()
   @ApiCookieAuth()
-  @ZodResponse({ type: InvitationListDto })
-  list(@Query() query: ListInvitationsQueryDto) {
-    return this.invitations.list(query.status);
+  @RequirePermission('invitations.view')
+  @ZodResponse({
+    type: InvitationListDto,
+    description:
+      'Superadmins see every invitation; everyone else only the ones they sent',
+  })
+  list(@CurrentUser() user: AuthUser, @Query() query: ListInvitationsQueryDto) {
+    return this.invitations.list(query, user);
   }
 
   /** POST (token in the body) so the token never lands in URLs or access logs. */
@@ -104,7 +112,7 @@ export class InvitationsController {
   ) {
     const user = await this.invitations.accept(body);
     this.cookies.set(res, await this.auth.startSession(user));
-    return toUserDto(user);
+    return toUserDto(user, await this.permissions.getAccess(user));
   }
 
   @Public()
@@ -120,14 +128,17 @@ export class InvitationsController {
 
   @Delete(':id')
   @ApiCookieAuth()
+  @RequirePermission('invitations.manage')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Invitation revoked' })
-  @ApiNotFoundResponse()
+  @ApiNotFoundResponse({
+    description: 'No such invitation, or it was sent by someone else',
+  })
   @ApiConflictResponse({ description: 'Already accepted, declined or revoked' })
   revoke(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.invitations.revoke(id, user.id);
+    return this.invitations.revoke(id, user);
   }
 }

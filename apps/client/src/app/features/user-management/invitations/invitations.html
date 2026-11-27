@@ -1,0 +1,187 @@
+<section class="flex flex-col gap-6" aria-labelledby="invitations-title">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h1 id="invitations-title" class="text-2xl font-semibold tracking-tight">
+        Invitations
+      </h1>
+      <p class="text-muted-foreground text-sm">
+        People join by accepting an invitation. They get the roles chosen when
+        they were invited.
+        @if (!seesEveryone()) { You see the invitations you sent. }
+      </p>
+    </div>
+    <button *appCan="'invitations.manage'" hlmBtn (click)="invite()">
+      <ng-icon name="lucideUserPlus" aria-hidden="true" />
+      Send invitation
+    </button>
+  </header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <app-search-input
+      label="Search invitations"
+      placeholder="Search by email or name…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">All statuses</option>
+      @for (status of statuses; track status) {
+      <option [value]="status" class="capitalize">{{ status }}</option>
+      }
+    </hlm-native-select>
+  </div>
+
+  @if (invitations.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load invitations</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="invitations.reload()">
+        Try again
+      </button>
+    </div>
+  </div>
+  } @else if (invitations.hasValue() && !invitations.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideMail" />
+      </div>
+      <h2 hlmEmptyTitle>No invitations found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        @if (seesEveryone()) { Nobody has been invited yet. } @else { You
+        haven't invited anyone yet. } }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="invitations.isLoading()">
+      <caption class="sr-only">Invitations</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="email" [list]="list">Invitee</th>
+          <th hlmTh>Roles</th>
+          <th hlmTh>Status</th>
+          @if (seesEveryone()) {
+          <th hlmTh>Invited by</th>
+          }
+          <th hlmTh appSortHeader="createdAt" [list]="list">Sent</th>
+          <th hlmTh appSortHeader="expiresAt" [list]="list">Expires</th>
+          @if (canManage()) {
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!invitations.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-8 w-48" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-16" /></td>
+          @if (seesEveryone()) {
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          }
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          @if (canManage()) {
+          <td hlmTd></td>
+          }
+        </tr>
+        }
+        } @else {
+        @for (invitation of invitations.value().items; track invitation.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <span class="truncate font-medium">{{ invitation.email }}</span>
+              @if (invitation.name) {
+              <span class="text-muted-foreground truncate text-xs">{{ invitation.name }}</span>
+              }
+            </div>
+          </td>
+          <td hlmTd>
+            <div class="flex flex-wrap gap-1">
+              @for (role of invitation.roles; track role.id) {
+              <span hlmBadge variant="secondary">{{ role.name }}</span>
+              } @empty {
+              <span class="text-muted-foreground text-xs">No roles</span>
+              }
+            </div>
+          </td>
+          <td hlmTd>
+            <span hlmBadge [variant]="badge[invitation.status]" class="capitalize">
+              {{ invitation.status }}
+            </span>
+          </td>
+          @if (seesEveryone()) {
+          <td hlmTd class="text-muted-foreground">{{ invitation.invitedBy.name }}</td>
+          }
+          <td hlmTd class="text-muted-foreground">
+            {{ invitation.createdAt | date: 'medium' }}
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ invitation.expiresAt | date: 'medium' }}
+          </td>
+          @if (canManage()) {
+          <td hlmTd class="text-end">
+            @let blocker = revokeBlocker[invitation.status];
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for invitation to ' + invitation.email"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-60">
+                <button
+                  *appCan="'invitations.manage'"
+                  hlmDropdownMenuItem
+                  variant="destructive"
+                  [disabled]="!!blocker"
+                  (triggered)="revoke(invitation)"
+                >
+                  <ng-icon name="lucideMailX" />
+                  <span class="flex flex-col">
+                    Revoke
+                    @if (blocker) {
+                    <span class="text-muted-foreground text-xs">{{ blocker }}</span>
+                    }
+                  </span>
+                </button>
+              </hlm-dropdown-menu>
+            </ng-template>
+          </td>
+          }
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (invitations.hasValue()) {
+  @let page = invitations.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

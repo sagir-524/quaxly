@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
 import { HlmToasterImports } from '@spartan-ng/helm/sonner';
+import { PermissionSyncService } from '../../core/services/permission-sync.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { AppHeader } from './components/app-header/app-header';
 import { AppSidebar } from './components/app-sidebar/app-sidebar';
@@ -24,4 +25,9 @@ import { AppSidebar } from './components/app-sidebar/app-sidebar';
 })
 export class AppShell {
   protected readonly theme = inject(ThemeService).resolved;
+
+  constructor() {
+    // Live permission updates for as long as someone is signed in.
+    inject(PermissionSyncService);
+  }
 }

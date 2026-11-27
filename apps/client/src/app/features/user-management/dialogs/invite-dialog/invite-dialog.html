@@ -1,0 +1,65 @@
+<form [formRoot]="inviteForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>Send invitation</h2>
+    <p hlmDialogDescription>
+      We'll email a link to join. Sending a new invitation to the same email
+      replaces any pending one.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <div hlmField>
+      <label hlmFieldLabel for="invite-email">Email</label>
+      <input
+        hlmInput
+        id="invite-email"
+        type="email"
+        autocomplete="off"
+        [formField]="inviteForm.email"
+      />
+      <hlm-field-error validator="standardSchema">
+        {{ inviteForm.email().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="invite-name">Name (optional)</label>
+      <input
+        hlmInput
+        id="invite-name"
+        autocomplete="off"
+        [formField]="inviteForm.name"
+      />
+      <p hlmFieldDescription>A suggestion; they can change it when they accept.</p>
+      <hlm-field-error validator="standardSchema">
+        {{ inviteForm.name().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <app-role-picker idPrefix="invite-role" [(selected)]="roleIds" />
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="inviteForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="inviteForm().submitting()">
+      @if (inviteForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } Send invitation
+    </button>
+  </div>
+</form>

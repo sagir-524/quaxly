@@ -1,0 +1,17 @@
+<div class="relative w-full sm:w-72">
+  <ng-icon
+    name="lucideSearch"
+    class="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2"
+    size="16"
+    aria-hidden="true"
+  />
+  <input
+    hlmInput
+    type="search"
+    class="w-full ps-8"
+    [attr.aria-label]="label()"
+    [placeholder]="placeholder()"
+    [value]="draft()"
+    (input)="onInput($any($event.target).value)"
+  />
+</div>

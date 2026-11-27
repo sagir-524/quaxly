@@ -2,6 +2,9 @@
 // Zod schemas (runtime validation) + their inferred TypeScript types.
 // Must stay platform-neutral: no Node, Angular or NestJS imports here.
 export * from './lib/common/common.schemas';
+export * from './lib/authz/permissions';
+export * from './lib/roles/roles.schemas';
+export * from './lib/users/users.schemas';
 export * from './lib/auth/auth.schemas';
 export * from './lib/invitations/invitations.schemas';
 export * from './lib/notifications/notifications.schemas';

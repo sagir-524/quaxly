@@ -58,6 +58,8 @@ export const RealtimeEvent = {
   NotificationNew: 'notification:new',
   /** Payload: `NotificationsReadEvent` (sent so other tabs/devices stay in sync). */
   NotificationsRead: 'notifications:read',
+  /** No payload: the user's roles or permissions changed; re-read GET /api/auth/me. */
+  PermissionsChanged: 'permissions:changed',
 } as const;
 
 export type NotificationsReadEvent = { ids: string[] } | { all: true };

@@ -84,4 +84,65 @@ export interface ApiErrorResponse {
   error?: string;
   /** Present on 400 "Validation failed" responses: the Zod issues. */
   errors?: Array<{ path: PropertyKey[]; message: string; code: string }>;
+  /** Machine-readable reason, e.g. `AuthzErrorCode` on 403 responses. */
+  code?: string;
+}
+
+// ── Lists: search, sort, pagination ─────────────────────────────────────────
+
+export const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE_SIZE = 100;
+
+export const sortOrderSchema = z.enum(['asc', 'desc']);
+export type SortOrder = z.infer<typeof sortOrderSchema>;
+
+/** Free-text search: trimmed; empty means no search. */
+export const searchQuerySchema = z.optional(
+  z.pipe(
+    z.string().check(z.trim(), z.maxLength(100, 'Use at most 100 characters.')),
+    z.transform((v: string) => (v === '' ? undefined : v)),
+  ),
+);
+
+/** `page` / `pageSize` query params (strings in the URL, numbers after parsing). */
+export const pageQueryShape = {
+  page: z._default(z.coerce.number().check(z.int(), z.minimum(1)), 1),
+  pageSize: z._default(
+    z.coerce.number().check(z.int(), z.minimum(1), z.maximum(MAX_PAGE_SIZE)),
+    DEFAULT_PAGE_SIZE,
+  ),
+};
+
+/** Query params of a list endpoint sortable by `columns`. */
+export function listQueryShape<const T extends readonly [string, ...string[]]>(
+  columns: T,
+  defaultSort: T[number],
+  defaultOrder: SortOrder = 'asc',
+) {
+  return {
+    q: searchQuerySchema,
+    sort: z._default(z.enum(columns), defaultSort as never),
+    order: z._default(sortOrderSchema, defaultOrder),
+    ...pageQueryShape,
+  };
+}
+
+/** A page of results. */
+export function paginatedSchema<T extends z.ZodMiniType>(item: T, id: string) {
+  return named(
+    z.object({
+      items: z.array(item),
+      total: z.number().check(z.int(), z.nonnegative()),
+      page: z.number().check(z.int(), z.minimum(1)),
+      pageSize: z.number().check(z.int(), z.minimum(1)),
+    }),
+    id,
+  );
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
 }

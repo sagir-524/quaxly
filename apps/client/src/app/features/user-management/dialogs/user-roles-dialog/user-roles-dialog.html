@@ -1,0 +1,26 @@
+<div hlmDialogHeader>
+  <h2 hlmDialogTitle>Manage roles</h2>
+  <p hlmDialogDescription>
+    {{ user.name }} ({{ user.email }}). Changes apply right away.
+  </p>
+</div>
+
+@if (error(); as message) {
+<div hlmAlert variant="destructive">
+  <ng-icon name="lucideCircleAlert" />
+  <p hlmAlertDescription>{{ message }}</p>
+</div>
+}
+
+<app-role-picker idPrefix="user-role" [(selected)]="roleIds" />
+
+<div hlmDialogFooter>
+  <button hlmBtn variant="outline" hlmDialogClose [disabled]="saving()">
+    Cancel
+  </button>
+  <button hlmBtn [disabled]="saving()" (click)="save()">
+    @if (saving()) {
+    <hlm-spinner aria-hidden="true" />
+    } Save roles
+  </button>
+</div>
