@@ -19,7 +19,8 @@ function genReqId(req: IncomingMessage, res: ServerResponse): string {
 }
 
 /**
- * Structured JSON logging (pretty-printed in development). Every log line written while
+ * Structured JSON logging (pretty-printed in development). Each request is logged once on
+ * completion as "METHOD url status - Nms". Every log line written while
  * handling a request — including through Nest's `Logger` — carries `reqId`.
  */
 @Module({
@@ -36,6 +37,15 @@ function genReqId(req: IncomingMessage, res: ServerResponse): string {
           autoLogging: {
             ignore: (req) => req.url === '/api/health',
           },
+          // e.g. "GET /api/users 200 - 12ms"
+          customSuccessMessage: (req, res, responseTime) =>
+            `${req.method} ${req.url} ${res.statusCode} - ${responseTime}ms`,
+          customErrorMessage: (req, res, err) =>
+            `${req.method} ${req.url} ${res.statusCode} - ${err.message}`,
+          // In development keep request lines short; production keeps the full req/res objects.
+          ...(config.isDevelopment && {
+            serializers: { req: () => undefined, res: () => undefined },
+          }),
           customLogLevel: (_req, res, err) =>
             err || res.statusCode >= 500
               ? 'error'

@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import { AppConfigService } from '../config';
 import { DRIZZLE, PG_POOL } from './database.constants';
 import { Database } from './database.types';
+import { logPoolQueries } from './query-logger';
 import * as schema from './schema';
 
 @Global()
@@ -18,8 +19,11 @@ import * as schema from './schema';
     {
       provide: PG_POOL,
       inject: [AppConfigService],
-      useFactory: (config: AppConfigService) =>
-        new Pool({ connectionString: config.get('DATABASE_URL') }),
+      useFactory: (config: AppConfigService) => {
+        const pool = new Pool({ connectionString: config.get('DATABASE_URL') });
+        if (config.isDevelopment) logPoolQueries(pool);
+        return pool;
+      },
     },
     {
       provide: DRIZZLE,

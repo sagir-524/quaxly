@@ -15,6 +15,10 @@ export class AppConfigService {
     return this.get('NODE_ENV') === 'production';
   }
 
+  get isDevelopment(): boolean {
+    return this.get('NODE_ENV') === 'development';
+  }
+
   get cookieSecure(): boolean {
     return this.get('COOKIE_SECURE') ?? this.isProduction;
   }
