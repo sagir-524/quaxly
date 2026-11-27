@@ -2,7 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideBox,
   lucideChevronRight,
+  lucideFolderTree,
+  lucideLibrary,
   lucideLayoutDashboard,
   lucideMail,
   lucidePackage,
@@ -105,6 +108,28 @@ const NAV: readonly NavEntry[] = [
       },
     ],
   },
+  {
+    kind: 'group',
+    label: 'Catalogue',
+    icon: 'lucideLibrary',
+    basePath: '/catalogue',
+    children: [
+      {
+        kind: 'link',
+        label: 'Products',
+        path: '/catalogue/products',
+        icon: 'lucideBox',
+        permission: 'products.view',
+      },
+      {
+        kind: 'link',
+        label: 'Categories',
+        path: '/catalogue/categories',
+        icon: 'lucideFolderTree',
+        permission: 'products.view',
+      },
+    ],
+  },
 ];
 
 /**
@@ -124,7 +149,10 @@ const NAV: readonly NavEntry[] = [
   ],
   providers: [
     provideIcons({
+      lucideBox,
       lucideChevronRight,
+      lucideFolderTree,
+      lucideLibrary,
       lucideLayoutDashboard,
       lucideMail,
       lucidePackage,

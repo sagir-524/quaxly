@@ -1,0 +1,83 @@
+<form [formRoot]="categoryForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>{{ editing ? 'Edit category' : 'Create category' }}</h2>
+    <p hlmDialogDescription>
+      Names must be unique among categories with the same parent.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <div hlmField>
+      <label hlmFieldLabel for="category-name">Name</label>
+      <input hlmInput id="category-name" autocomplete="off" [formField]="categoryForm.name" />
+      <hlm-field-error validator="standardSchema">
+        {{ categoryForm.name().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="category-parent">Parent</label>
+      @if (categories.hasValue()) {
+      <hlm-native-select
+        selectId="category-parent"
+        class="w-full"
+        [formField]="categoryForm.parentId"
+      >
+        <option value="">None (top level)</option>
+        @for (node of parentOptions(); track node.category.id) {
+        <option [value]="node.category.id">
+          {{ indent(node.depth) }}{{ node.category.name }}
+        </option>
+        }
+      </hlm-native-select>
+      } @else if (categories.error()) {
+      <p class="text-destructive text-sm">Couldn't load categories.</p>
+      } @else {
+      <hlm-skeleton class="h-9 w-full" />
+      }
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="category-description">
+        Details <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <textarea
+        hlmTextarea
+        id="category-description"
+        rows="3"
+        [formField]="categoryForm.description"
+      ></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ categoryForm.description().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="categoryForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      [disabled]="categoryForm().submitting() || !categories.hasValue()"
+    >
+      @if (categoryForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Create category' }}
+    </button>
+  </div>
+</form>

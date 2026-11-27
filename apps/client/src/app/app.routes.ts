@@ -160,6 +160,48 @@ export const appRoutes: Route[] = [
           },
         ],
       },
+      {
+        path: 'catalogue',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'products' },
+          {
+            path: 'categories',
+            title: 'Categories · Quaxly',
+            data: { breadcrumb: 'Categories', permissions: ['products.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            loadComponent: () =>
+              import('./features/catalogue/categories/categories').then(
+                (m) => m.Categories,
+              ),
+          },
+          {
+            path: 'products',
+            data: { breadcrumb: 'Products', permissions: ['products.view'] },
+            canMatch: [permissionMatchGuard],
+            canActivate: [permissionGuard],
+            children: [
+              {
+                path: '',
+                title: 'Products · Quaxly',
+                loadComponent: () =>
+                  import('./features/catalogue/products/products').then(
+                    (m) => m.Products,
+                  ),
+              },
+              {
+                path: ':id',
+                title: 'Product · Quaxly',
+                data: { breadcrumb: 'Product' },
+                loadComponent: () =>
+                  import(
+                    './features/catalogue/products/product-detail/product-detail'
+                  ).then((m) => m.ProductDetail),
+              },
+            ],
+          },
+        ],
+      },
     ],
   },
   { path: '**', redirectTo: '' },

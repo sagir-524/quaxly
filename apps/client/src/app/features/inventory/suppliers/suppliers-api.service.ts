@@ -4,11 +4,12 @@ import {
   type HttpResourceRef,
 } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import type {
-  SaveSupplierRequest,
-  Supplier,
-  SupplierList,
-  SupplierSortColumn,
+import {
+  MAX_PAGE_SIZE,
+  type SaveSupplierRequest,
+  type Supplier,
+  type SupplierList,
+  type SupplierSortColumn,
 } from '@quaxly/shared';
 import type { Observable } from 'rxjs';
 import { queryParams } from '../../../shared/list/http-params';
@@ -29,6 +30,17 @@ export class SuppliersApiService {
       url: API,
       params: queryParams({ ...query() }),
     }));
+  }
+
+  /** Every supplier (first page of the API's maximum size), for pickers and filters. */
+  all(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<SupplierList | undefined> {
+    return httpResource<SupplierList>(() =>
+      enabled()
+        ? { url: API, params: { sort: 'name', pageSize: MAX_PAGE_SIZE } }
+        : undefined,
+    );
   }
 
   /** 409: name taken. */

@@ -1,0 +1,116 @@
+<form [formRoot]="priceForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>
+      {{ editing ? 'Edit ' + editing.supplier.name + '’s price' : 'Add a supplier price' }}
+    </h2>
+    <p hlmDialogDescription>
+      What the supplier charges us for {{ itemLabel }}. Used for purchase orders.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    @if (!editing) {
+    <div hlmField>
+      <label hlmFieldLabel for="price-supplier">Supplier</label>
+      @if (suppliers.hasValue()) {
+      @if (supplierOptions().length) {
+      <hlm-native-select
+        selectId="price-supplier"
+        class="w-full"
+        [formField]="priceForm.supplierId"
+      >
+        <option value="" disabled>Pick a supplier…</option>
+        @for (supplier of supplierOptions(); track supplier.id) {
+        <option [value]="supplier.id">{{ supplier.name }}</option>
+        }
+      </hlm-native-select>
+      <hlm-field-error validator="required">Pick a supplier.</hlm-field-error>
+      } @else {
+      <p class="text-muted-foreground text-sm">
+        Every active supplier already has a price. Create a supplier on the Suppliers page first.
+      </p>
+      }
+      } @else if (suppliers.error()) {
+      <p class="text-destructive text-sm">Couldn't load suppliers.</p>
+      } @else {
+      <hlm-skeleton class="h-9 w-full" />
+      }
+    </div>
+    }
+
+    <div hlmField>
+      <label hlmFieldLabel for="price-cost">
+        Cost price (per {{ ctx.item.product.unit }})
+      </label>
+      <input
+        hlmInput
+        id="price-cost"
+        inputmode="decimal"
+        autocomplete="off"
+        placeholder="0.00"
+        class="sm:max-w-48"
+        [formField]="priceForm.costPrice"
+      />
+      <hlm-field-error validator="standardSchema">
+        {{ priceForm.costPrice().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="price-supplier-sku">
+        Supplier's SKU <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <input
+        hlmInput
+        id="price-supplier-sku"
+        autocomplete="off"
+        class="sm:max-w-64"
+        [formField]="priceForm.supplierSku"
+      />
+      <p hlmFieldDescription>The supplier's own code for this item.</p>
+      <hlm-field-error validator="standardSchema">
+        {{ priceForm.supplierSku().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="price-notes">
+        Notes <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <textarea
+        hlmTextarea
+        id="price-notes"
+        rows="2"
+        placeholder="e.g. minimum order, lead time"
+        [formField]="priceForm.notes"
+      ></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ priceForm.notes().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="priceForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="priceForm().submitting()">
+      @if (priceForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Add price' }}
+    </button>
+  </div>
+</form>

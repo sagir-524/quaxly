@@ -1,0 +1,40 @@
+<fieldset hlmFieldSet>
+  <legend hlmFieldLegend variant="label">{{ legend() }}</legend>
+  <p hlmFieldDescription>A product can be in any number of categories.</p>
+
+  @if (categories.isLoading() && !categories.hasValue()) {
+  <div class="flex flex-col gap-2">
+    <hlm-skeleton class="h-5 w-40" />
+    <hlm-skeleton class="h-5 w-48" />
+    <hlm-skeleton class="h-5 w-36" />
+  </div>
+  } @else if (categories.error()) {
+  <p class="text-destructive text-sm">Couldn't load categories.</p>
+  } @else if (!options().length) {
+  <p class="text-muted-foreground text-sm">
+    There are no active categories yet. Create one on the Categories page.
+  </p>
+  } @else {
+  <div hlmFieldGroup class="max-h-56 gap-2.5 overflow-y-auto" data-slot="checkbox-group">
+    @for (node of options(); track node.category.id) {
+    <div hlmField orientation="horizontal" [style.padding-inline-start.rem]="node.depth * 1.25">
+      <hlm-checkbox
+        [inputId]="idPrefix() + '-' + node.category.id"
+        [checked]="isSelected(node.category.id)"
+        (checkedChange)="toggle(node.category.id, $event)"
+      />
+      <label
+        hlmFieldLabel
+        [for]="idPrefix() + '-' + node.category.id"
+        class="font-normal"
+      >
+        {{ node.category.name }}
+        @if (node.category.status === 'deactivated') {
+        <span hlmBadge variant="outline">Deactivated</span>
+        }
+      </label>
+    </div>
+    }
+  </div>
+  }
+</fieldset>

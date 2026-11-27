@@ -1,0 +1,205 @@
+<section class="flex flex-col gap-6" aria-labelledby="categories-title">
+  <app-page-header
+    titleId="categories-title"
+    title="Categories"
+    description="Group your products. Categories can have subcategories."
+  >
+    <button *appCan="'products.manage'" hlmBtn (click)="create()">
+      <ng-icon name="lucidePlus" aria-hidden="true" />
+      Create category
+    </button>
+  </app-page-header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <app-search-input
+      label="Search categories"
+      placeholder="Search by name or details…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by parent"
+      [value]="list.filters().parentId ?? ''"
+      (valueChange)="list.setFilter('parentId', $event ?? undefined)"
+    >
+      <option value="">All levels</option>
+      <option value="root">Top level only</option>
+      @for (node of parentOptions(); track node.category.id) {
+      <option [value]="node.category.id">
+        {{ indent(node.depth) }}Under {{ node.category.name }}
+      </option>
+      }
+    </hlm-native-select>
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="deactivated">Deactivated</option>
+    </hlm-native-select>
+  </div>
+
+  @if (categories.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load categories</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="categories.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (categories.hasValue() && !categories.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideFolderTree" />
+      </div>
+      <h2 hlmEmptyTitle>No categories found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Create a category to start organising your products. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="categories.isLoading()">
+      <caption class="sr-only">Categories</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="name" [list]="list">Name</th>
+          <th hlmTh>Parent</th>
+          <th hlmTh class="text-end">Subcategories</th>
+          <th hlmTh class="text-end">Products</th>
+          <th hlmTh>Status</th>
+          <th hlmTh appSortHeader="updatedAt" [list]="list">Updated</th>
+          @if (canManage()) {
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!categories.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-5 w-40" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-28" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-8" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-8" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          @if (canManage()) {
+          <td hlmTd></td>
+          }
+        </tr>
+        }
+        } @else {
+        @for (category of categories.value().items; track category.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <span class="font-medium">{{ category.name }}</span>
+              @if (category.description) {
+              <span class="text-muted-foreground max-w-xs truncate text-xs">
+                {{ category.description }}
+              </span>
+              }
+            </div>
+          </td>
+          <td hlmTd>
+            @if (category.parent; as parent) {
+            {{ parent.name }}
+            } @else {
+            <span class="text-muted-foreground">—</span>
+            }
+          </td>
+          <td hlmTd class="text-end tabular-nums">
+            @if (category.childCount) {
+            <button
+              type="button"
+              class="underline-offset-4 hover:underline"
+              [attr.aria-label]="'Show the ' + category.childCount + ' subcategories of ' + category.name"
+              (click)="showChildren(category)"
+            >
+              {{ category.childCount }}
+            </button>
+            } @else {
+            <span class="text-muted-foreground">0</span>
+            }
+          </td>
+          <td hlmTd class="text-end tabular-nums">{{ category.productCount }}</td>
+          <td hlmTd>
+            @if (category.status === 'active') {
+            <span hlmBadge variant="outline">Active</span>
+            } @else {
+            <span hlmBadge variant="secondary">Deactivated</span>
+            }
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ category.updatedAt | date: 'mediumDate' }}
+          </td>
+          @if (canManage()) {
+          <td hlmTd class="text-end">
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for ' + category.name"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-56">
+                <button hlmDropdownMenuItem (triggered)="edit(category)">
+                  <ng-icon name="lucidePencil" />
+                  Edit
+                </button>
+                @if (category.status === 'active') {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(category)">
+                  <ng-icon name="lucideArchiveX" />
+                  Deactivate
+                </button>
+                } @else {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(category)">
+                  <ng-icon name="lucideArchiveRestore" />
+                  Activate
+                </button>
+                }
+                <hlm-dropdown-menu-separator />
+                <button
+                  hlmDropdownMenuItem
+                  variant="destructive"
+                  (triggered)="delete(category)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                  Delete permanently
+                </button>
+              </hlm-dropdown-menu>
+            </ng-template>
+          </td>
+          }
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (categories.hasValue()) {
+  @let page = categories.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

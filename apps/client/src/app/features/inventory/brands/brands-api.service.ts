@@ -4,11 +4,12 @@ import {
   type HttpResourceRef,
 } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import type {
-  SaveBrandRequest,
-  Brand,
-  BrandList,
-  BrandSortColumn,
+import {
+  MAX_PAGE_SIZE,
+  type SaveBrandRequest,
+  type Brand,
+  type BrandList,
+  type BrandSortColumn,
 } from '@quaxly/shared';
 import type { Observable } from 'rxjs';
 import { queryParams } from '../../../shared/list/http-params';
@@ -29,6 +30,17 @@ export class BrandsApiService {
       url: API,
       params: queryParams({ ...query() }),
     }));
+  }
+
+  /** Every brand (first page of the API's maximum size), for pickers and filters. */
+  all(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<BrandList | undefined> {
+    return httpResource<BrandList>(() =>
+      enabled()
+        ? { url: API, params: { sort: 'name', pageSize: MAX_PAGE_SIZE } }
+        : undefined,
+    );
   }
 
   /** 409: name taken. */

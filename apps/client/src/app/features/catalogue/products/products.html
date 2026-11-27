@@ -1,0 +1,210 @@
+<section class="flex flex-col gap-6" aria-labelledby="products-title">
+  <app-page-header
+    titleId="products-title"
+    title="Products"
+    description="What you sell. Open a product to manage its brands, sell prices and supplier prices."
+  >
+    <button *appCan="'products.manage'" hlmBtn (click)="create()">
+      <ng-icon name="lucidePlus" aria-hidden="true" />
+      Create product
+    </button>
+  </app-page-header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <app-search-input
+      label="Search products"
+      placeholder="Search by name or details…"
+      [value]="list.q()"
+      (searchChange)="list.setSearch($event)"
+    />
+    <hlm-native-select
+      aria-label="Filter by category"
+      [value]="list.filters().categoryId ?? ''"
+      (valueChange)="list.setFilter('categoryId', $event ?? undefined)"
+    >
+      <option value="">All categories</option>
+      @for (node of categoryOptions(); track node.category.id) {
+      <option [value]="node.category.id">
+        {{ indent(node.depth) }}{{ node.category.name }}
+      </option>
+      }
+    </hlm-native-select>
+    @if (canFilterByBrand()) {
+    <hlm-native-select
+      aria-label="Filter by brand"
+      [value]="list.filters().brandId ?? ''"
+      (valueChange)="list.setFilter('brandId', $event ?? undefined)"
+    >
+      <option value="">All brands</option>
+      @for (brand of brandOptions(); track brand.id) {
+      <option [value]="brand.id">{{ brand.name }}</option>
+      }
+    </hlm-native-select>
+    }
+    <hlm-native-select
+      aria-label="Filter by status"
+      [value]="list.filters().status ?? ''"
+      (valueChange)="list.setFilter('status', $event ?? undefined)"
+    >
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="deactivated">Deactivated</option>
+    </hlm-native-select>
+  </div>
+
+  @if (products.error()) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <h2 hlmEmptyTitle>Couldn't load products</h2>
+      <p hlmEmptyDescription>Check your connection and try again.</p>
+    </div>
+    <div hlmEmptyContent>
+      <button hlmBtn variant="outline" (click)="products.reload()">Try again</button>
+    </div>
+  </div>
+  } @else if (products.hasValue() && !products.value().items.length) {
+  <div hlmEmpty class="border">
+    <div hlmEmptyHeader>
+      <div hlmEmptyMedia variant="icon">
+        <ng-icon name="lucideBox" />
+      </div>
+      <h2 hlmEmptyTitle>No products found</h2>
+      <p hlmEmptyDescription>
+        @if (list.isFiltered()) { Try a different search or filter. } @else {
+        Create your first product, then add the brands you sell it under. }
+      </p>
+    </div>
+  </div>
+  } @else {
+  <div hlmTableContainer class="rounded-md border">
+    <table hlmTable [attr.aria-busy]="products.isLoading()">
+      <caption class="sr-only">Products</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh appSortHeader="name" [list]="list">Name</th>
+          <th hlmTh>Categories</th>
+          <th hlmTh>Unit</th>
+          <th hlmTh class="text-end">Brands</th>
+          <th hlmTh>Status</th>
+          <th hlmTh appSortHeader="updatedAt" [list]="list">Updated</th>
+          @if (canManage()) {
+          <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @if (!products.hasValue()) {
+        @for (row of skeletonRows; track row) {
+        <tr hlmTr>
+          <td hlmTd><hlm-skeleton class="h-5 w-48" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-32" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-10" /></td>
+          <td hlmTd><hlm-skeleton class="ms-auto h-5 w-8" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+          <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+          @if (canManage()) {
+          <td hlmTd></td>
+          }
+        </tr>
+        }
+        } @else {
+        @for (product of products.value().items; track product.id) {
+        <tr hlmTr>
+          <td hlmTd>
+            <div class="flex min-w-0 flex-col">
+              <a
+                class="font-medium underline-offset-4 hover:underline"
+                [routerLink]="['/catalogue/products', product.id]"
+              >
+                {{ product.name }}
+              </a>
+              @if (product.description) {
+              <span class="text-muted-foreground max-w-xs truncate text-xs">
+                {{ product.description }}
+              </span>
+              }
+            </div>
+          </td>
+          <td hlmTd>
+            <div class="flex max-w-xs flex-wrap gap-1">
+              @for (category of product.categories; track category.id) {
+              <span hlmBadge variant="secondary">{{ category.name }}</span>
+              } @empty {
+              <span class="text-muted-foreground">—</span>
+              }
+            </div>
+          </td>
+          <td hlmTd>{{ product.unit }}</td>
+          <td hlmTd class="text-end tabular-nums">{{ product.brandCount }}</td>
+          <td hlmTd>
+            @if (product.status === 'active') {
+            <span hlmBadge variant="outline">Active</span>
+            } @else {
+            <span hlmBadge variant="secondary">Deactivated</span>
+            }
+          </td>
+          <td hlmTd class="text-muted-foreground">
+            {{ product.updatedAt | date: 'mediumDate' }}
+          </td>
+          @if (canManage()) {
+          <td hlmTd class="text-end">
+            <button
+              hlmBtn
+              variant="ghost"
+              size="icon-sm"
+              align="end"
+              [hlmDropdownMenuTrigger]="actions"
+              [attr.aria-label]="'Actions for ' + product.name"
+            >
+              <ng-icon name="lucideEllipsis" />
+            </button>
+            <ng-template #actions>
+              <hlm-dropdown-menu class="w-56">
+                <button hlmDropdownMenuItem (triggered)="edit(product)">
+                  <ng-icon name="lucidePencil" />
+                  Edit
+                </button>
+                @if (product.status === 'active') {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(product)">
+                  <ng-icon name="lucideArchiveX" />
+                  Deactivate
+                </button>
+                } @else {
+                <button hlmDropdownMenuItem (triggered)="toggleStatus(product)">
+                  <ng-icon name="lucideArchiveRestore" />
+                  Activate
+                </button>
+                }
+                <hlm-dropdown-menu-separator />
+                <button
+                  hlmDropdownMenuItem
+                  variant="destructive"
+                  (triggered)="delete(product)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                  Delete permanently
+                </button>
+              </hlm-dropdown-menu>
+            </ng-template>
+          </td>
+          }
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (products.hasValue()) {
+  @let page = products.value();
+  @if (page) {
+  <app-list-pagination
+    [page]="page.page"
+    [pageSize]="page.pageSize"
+    [total]="page.total"
+    (pageChange)="list.setPage($event)"
+  />
+  }
+  }
+  }
+</section>

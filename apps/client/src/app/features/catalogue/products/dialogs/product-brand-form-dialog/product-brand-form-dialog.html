@@ -1,0 +1,99 @@
+<form [formRoot]="itemForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>
+      {{ editing ? 'Edit ' + editing.brand.name + ' ' + ctx.product.name : 'Add a brand' }}
+    </h2>
+    <p hlmDialogDescription>
+      @if (editing) {
+      Our SKU and the price we sell it for.
+      } @else {
+      A brand of {{ ctx.product.name }} you sell, with the price you sell it for.
+      }
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    @if (!editing) {
+    <div hlmField>
+      <label hlmFieldLabel for="item-brand">Brand</label>
+      @if (brands.hasValue()) {
+      @if (brandOptions().length) {
+      <hlm-native-select selectId="item-brand" class="w-full" [formField]="itemForm.brandId">
+        <option value="" disabled>Pick a brand…</option>
+        @for (brand of brandOptions(); track brand.id) {
+        <option [value]="brand.id">{{ brand.name }}</option>
+        }
+      </hlm-native-select>
+      <hlm-field-error validator="required">Pick a brand.</hlm-field-error>
+      } @else {
+      <p class="text-muted-foreground text-sm">
+        Every active brand is already added. Create a brand on the Brands page first.
+      </p>
+      }
+      } @else if (brands.error()) {
+      <p class="text-destructive text-sm">Couldn't load brands.</p>
+      } @else {
+      <hlm-skeleton class="h-9 w-full" />
+      }
+    </div>
+    }
+
+    <div hlmField>
+      <label hlmFieldLabel for="item-sell-price">Sell price (per {{ ctx.product.unit }})</label>
+      <input
+        hlmInput
+        id="item-sell-price"
+        inputmode="decimal"
+        autocomplete="off"
+        placeholder="0.00"
+        class="sm:max-w-48"
+        [formField]="itemForm.sellPrice"
+      />
+      <p hlmFieldDescription>What customers pay us. Used for sell orders.</p>
+      <hlm-field-error validator="standardSchema">
+        {{ itemForm.sellPrice().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="item-sku">
+        SKU <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <input
+        hlmInput
+        id="item-sku"
+        autocomplete="off"
+        class="sm:max-w-64"
+        [formField]="itemForm.sku"
+      />
+      <p hlmFieldDescription>Our own code for this item. Must be unique.</p>
+      <hlm-field-error validator="standardSchema">
+        {{ itemForm.sku().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="itemForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="itemForm().submitting()">
+      @if (itemForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Add brand' }}
+    </button>
+  </div>
+</form>

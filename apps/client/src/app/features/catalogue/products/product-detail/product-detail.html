@@ -1,0 +1,414 @@
+@if (notFound()) {
+<div hlmEmpty class="border">
+  <div hlmEmptyHeader>
+    <div hlmEmptyMedia variant="icon">
+      <ng-icon name="lucideBox" />
+    </div>
+    <h1 hlmEmptyTitle>Product not found</h1>
+    <p hlmEmptyDescription>It may have been deleted.</p>
+  </div>
+  <div hlmEmptyContent>
+    <a hlmBtn variant="outline" routerLink="/catalogue/products">
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+      Back to products
+    </a>
+  </div>
+</div>
+} @else if (product.error()) {
+<div hlmEmpty class="border">
+  <div hlmEmptyHeader>
+    <h1 hlmEmptyTitle>Couldn't load the product</h1>
+    <p hlmEmptyDescription>Check your connection and try again.</p>
+  </div>
+  <div hlmEmptyContent>
+    <button hlmBtn variant="outline" (click)="product.reload()">Try again</button>
+  </div>
+</div>
+} @else if (!product.hasValue()) {
+<div class="flex flex-col gap-6" aria-busy="true">
+  <hlm-skeleton class="h-8 w-64" />
+  <hlm-skeleton class="h-28 w-full" />
+  <hlm-skeleton class="h-48 w-full" />
+</div>
+} @else {
+@let p = product.value();
+<section class="flex flex-col gap-8" aria-labelledby="product-title">
+  <app-page-header
+    titleId="product-title"
+    [title]="p.name"
+    [description]="p.description ?? undefined"
+  >
+    @if (canManage()) {
+    <button hlmBtn variant="outline" (click)="editProduct(p)">
+      <ng-icon name="lucidePencil" aria-hidden="true" />
+      Edit
+    </button>
+    <button
+      hlmBtn
+      variant="outline"
+      size="icon"
+      align="end"
+      [hlmDropdownMenuTrigger]="productActions"
+      aria-label="More actions"
+    >
+      <ng-icon name="lucideEllipsis" />
+    </button>
+    <ng-template #productActions>
+      <hlm-dropdown-menu class="w-56">
+        @if (p.status === 'active') {
+        <button hlmDropdownMenuItem (triggered)="toggleProductStatus(p)">
+          <ng-icon name="lucideArchiveX" />
+          Deactivate
+        </button>
+        } @else {
+        <button hlmDropdownMenuItem (triggered)="toggleProductStatus(p)">
+          <ng-icon name="lucideArchiveRestore" />
+          Activate
+        </button>
+        }
+        <hlm-dropdown-menu-separator />
+        <button hlmDropdownMenuItem variant="destructive" (triggered)="deleteProduct(p)">
+          <ng-icon name="lucideTrash2" />
+          Delete permanently
+        </button>
+      </hlm-dropdown-menu>
+    </ng-template>
+    }
+  </app-page-header>
+
+  <dl class="grid gap-4 rounded-md border p-4 text-sm sm:grid-cols-[repeat(4,auto)] sm:justify-start sm:gap-x-12">
+    <div class="flex flex-col gap-1">
+      <dt class="text-muted-foreground">Status</dt>
+      <dd>
+        @if (p.status === 'active') {
+        <span hlmBadge variant="outline">Active</span>
+        } @else {
+        <span hlmBadge variant="secondary">Deactivated</span>
+        }
+      </dd>
+    </div>
+    <div class="flex flex-col gap-1">
+      <dt class="text-muted-foreground">Unit</dt>
+      <dd>{{ p.unit }}</dd>
+    </div>
+    <div class="flex flex-col gap-1">
+      <dt class="text-muted-foreground">Categories</dt>
+      <dd class="flex flex-wrap gap-1">
+        @for (category of p.categories; track category.id) {
+        <a
+          hlmBadge
+          variant="secondary"
+          routerLink="/catalogue/products"
+          [queryParams]="{ categoryId: category.id }"
+        >
+          {{ category.name }}
+        </a>
+        } @empty {
+        <span class="text-muted-foreground">None</span>
+        }
+      </dd>
+    </div>
+    <div class="flex flex-col gap-1">
+      <dt class="text-muted-foreground">Updated</dt>
+      <dd>{{ p.updatedAt | date: 'medium' }}</dd>
+    </div>
+  </dl>
+
+  <!-- Brand items: what we sell, with our sell price -->
+  <section class="flex flex-col gap-3" aria-labelledby="items-title">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 id="items-title" class="text-lg font-semibold">Brands &amp; sell prices</h2>
+        <p class="text-muted-foreground text-sm">
+          The brands you sell this product under, and what customers pay per {{ p.unit }}.
+        </p>
+      </div>
+      @if (canManage()) {
+      <button hlmBtn size="sm" (click)="addItem(p)">
+        <ng-icon name="lucidePlus" aria-hidden="true" />
+        Add brand
+      </button>
+      }
+    </div>
+
+    @if (items.error()) {
+    <div hlmEmpty class="border">
+      <div hlmEmptyHeader>
+        <h3 hlmEmptyTitle>Couldn't load the brands</h3>
+      </div>
+      <div hlmEmptyContent>
+        <button hlmBtn variant="outline" (click)="items.reload()">Try again</button>
+      </div>
+    </div>
+    } @else if (items.hasValue() && !items.value().items.length) {
+    <div hlmEmpty class="border">
+      <div hlmEmptyHeader>
+        <div hlmEmptyMedia variant="icon">
+          <ng-icon name="lucideTag" />
+        </div>
+        <h3 hlmEmptyTitle>No brands yet</h3>
+        <p hlmEmptyDescription>
+          Add the brands you sell this product under, each with its own sell price.
+        </p>
+      </div>
+    </div>
+    } @else {
+    <div hlmTableContainer class="rounded-md border">
+      <table hlmTable [attr.aria-busy]="items.isLoading()">
+        <caption class="sr-only">Brands and sell prices</caption>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh>Brand</th>
+            <th hlmTh>SKU</th>
+            <th hlmTh class="text-end">Sell price</th>
+            @if (canViewPrices()) {
+            <th hlmTh class="text-end">Suppliers</th>
+            }
+            <th hlmTh>Status</th>
+            @if (canManage()) {
+            <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @if (!items.hasValue()) {
+          @for (row of skeletonRows; track row) {
+          <tr hlmTr>
+            <td hlmTd><hlm-skeleton class="h-5 w-32" /></td>
+            <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+            <td hlmTd><hlm-skeleton class="ms-auto h-5 w-16" /></td>
+            @if (canViewPrices()) {
+            <td hlmTd><hlm-skeleton class="ms-auto h-5 w-8" /></td>
+            }
+            <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+            @if (canManage()) {
+            <td hlmTd></td>
+            }
+          </tr>
+          }
+          } @else {
+          @for (item of items.value().items; track item.id) {
+          <tr hlmTr [attr.data-state]="item.id === selectedItemId() && canViewPrices() ? 'selected' : null">
+            <td hlmTd class="font-medium">{{ item.brand.name }}</td>
+            <td hlmTd>
+              @if (item.sku) {
+              <span class="font-mono text-xs">{{ item.sku }}</span>
+              } @else {
+              <span class="text-muted-foreground">—</span>
+              }
+            </td>
+            <td hlmTd class="text-end tabular-nums">{{ item.sellPrice | number: '1.2-2' }}</td>
+            @if (canViewPrices()) {
+            <td hlmTd class="text-end tabular-nums">
+              <button
+                type="button"
+                class="underline-offset-4 hover:underline"
+                [attr.aria-label]="'Show supplier prices for ' + item.brand.name"
+                (click)="selectItem(item.id)"
+              >
+                {{ item.supplierCount }}
+              </button>
+            </td>
+            }
+            <td hlmTd>
+              @if (item.status === 'active') {
+              <span hlmBadge variant="outline">Active</span>
+              } @else {
+              <span hlmBadge variant="secondary">Deactivated</span>
+              }
+            </td>
+            @if (canManage()) {
+            <td hlmTd class="text-end">
+              <button
+                hlmBtn
+                variant="ghost"
+                size="icon-sm"
+                align="end"
+                [hlmDropdownMenuTrigger]="itemActions"
+                [attr.aria-label]="'Actions for ' + item.brand.name"
+              >
+                <ng-icon name="lucideEllipsis" />
+              </button>
+              <ng-template #itemActions>
+                <hlm-dropdown-menu class="w-56">
+                  <button hlmDropdownMenuItem (triggered)="editItem(p, item)">
+                    <ng-icon name="lucidePencil" />
+                    Edit SKU or price
+                  </button>
+                  @if (item.status === 'active') {
+                  <button hlmDropdownMenuItem (triggered)="toggleItemStatus(item)">
+                    <ng-icon name="lucideArchiveX" />
+                    Deactivate
+                  </button>
+                  } @else {
+                  <button hlmDropdownMenuItem (triggered)="toggleItemStatus(item)">
+                    <ng-icon name="lucideArchiveRestore" />
+                    Activate
+                  </button>
+                  }
+                  <hlm-dropdown-menu-separator />
+                  <button hlmDropdownMenuItem variant="destructive" (triggered)="deleteItem(item)">
+                    <ng-icon name="lucideTrash2" />
+                    Remove permanently
+                  </button>
+                </hlm-dropdown-menu>
+              </ng-template>
+            </td>
+            }
+          </tr>
+          }
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </section>
+
+  <!-- Supplier prices of the selected brand item -->
+  @if (canViewPrices() && items.hasValue() && items.value().items.length) {
+  <section class="flex flex-col gap-3" aria-labelledby="prices-title">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 id="prices-title" class="text-lg font-semibold">Supplier prices</h2>
+        <p class="text-muted-foreground text-sm">
+          What each supplier charges us per {{ p.unit }}, cheapest first. Used for purchase orders.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <hlm-native-select
+          aria-label="Brand"
+          size="sm"
+          [value]="selectedItemId() ?? ''"
+          (valueChange)="selectItem($event)"
+        >
+          @for (item of items.value().items; track item.id) {
+          <option [value]="item.id">{{ item.brand.name }}</option>
+          }
+        </hlm-native-select>
+        @if (canManagePrices() && selectedItem(); as item) {
+        <button hlmBtn size="sm" (click)="addPrice(item)">
+          <ng-icon name="lucidePlus" aria-hidden="true" />
+          Add price
+        </button>
+        }
+      </div>
+    </div>
+
+    @if (prices.error()) {
+    <div hlmEmpty class="border">
+      <div hlmEmptyHeader>
+        <h3 hlmEmptyTitle>Couldn't load supplier prices</h3>
+      </div>
+      <div hlmEmptyContent>
+        <button hlmBtn variant="outline" (click)="prices.reload()">Try again</button>
+      </div>
+    </div>
+    } @else if (prices.hasValue() && !prices.value().items.length) {
+    <div hlmEmpty class="border">
+      <div hlmEmptyHeader>
+        <div hlmEmptyMedia variant="icon">
+          <ng-icon name="lucideTruck" />
+        </div>
+        <h3 hlmEmptyTitle>No supplier prices yet</h3>
+        <p hlmEmptyDescription>
+          Add what each supplier charges for {{ selectedItem()?.brand?.name }} {{ p.name }}.
+        </p>
+      </div>
+    </div>
+    } @else {
+    <div hlmTableContainer class="rounded-md border">
+      <table hlmTable [attr.aria-busy]="prices.isLoading()">
+        <caption class="sr-only">
+          Supplier prices for {{ selectedItem()?.brand?.name }}
+        </caption>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh>Supplier</th>
+            <th hlmTh class="text-end">Cost price</th>
+            <th hlmTh>Supplier's SKU</th>
+            <th hlmTh>Notes</th>
+            <th hlmTh>Updated</th>
+            @if (canManagePrices()) {
+            <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @if (!prices.hasValue()) {
+          @for (row of skeletonRows; track row) {
+          <tr hlmTr>
+            <td hlmTd><hlm-skeleton class="h-5 w-32" /></td>
+            <td hlmTd><hlm-skeleton class="ms-auto h-5 w-16" /></td>
+            <td hlmTd><hlm-skeleton class="h-5 w-20" /></td>
+            <td hlmTd><hlm-skeleton class="h-5 w-40" /></td>
+            <td hlmTd><hlm-skeleton class="h-5 w-24" /></td>
+            @if (canManagePrices()) {
+            <td hlmTd></td>
+            }
+          </tr>
+          }
+          } @else {
+          @for (price of prices.value().items; track price.id; let first = $first) {
+          <tr hlmTr>
+            <td hlmTd>
+              <span class="font-medium">{{ price.supplier.name }}</span>
+              @if (first && prices.value().items.length > 1) {
+              <span hlmBadge variant="outline" class="ms-2">Cheapest</span>
+              }
+            </td>
+            <td hlmTd class="text-end tabular-nums">{{ price.costPrice | number: '1.2-2' }}</td>
+            <td hlmTd>
+              @if (price.supplierSku) {
+              <span class="font-mono text-xs">{{ price.supplierSku }}</span>
+              } @else {
+              <span class="text-muted-foreground">—</span>
+              }
+            </td>
+            <td hlmTd>
+              @if (price.notes) {
+              <span class="text-muted-foreground block max-w-xs truncate" [title]="price.notes">
+                {{ price.notes }}
+              </span>
+              } @else {
+              <span class="text-muted-foreground">—</span>
+              }
+            </td>
+            <td hlmTd class="text-muted-foreground">{{ price.updatedAt | date: 'mediumDate' }}</td>
+            @if (canManagePrices() && selectedItem(); as item) {
+            <td hlmTd class="text-end">
+              <button
+                hlmBtn
+                variant="ghost"
+                size="icon-sm"
+                align="end"
+                [hlmDropdownMenuTrigger]="priceActions"
+                [attr.aria-label]="'Actions for ' + price.supplier.name + '’s price'"
+              >
+                <ng-icon name="lucideEllipsis" />
+              </button>
+              <ng-template #priceActions>
+                <hlm-dropdown-menu class="w-48">
+                  <button hlmDropdownMenuItem (triggered)="editPrice(item, price)">
+                    <ng-icon name="lucidePencil" />
+                    Edit
+                  </button>
+                  <hlm-dropdown-menu-separator />
+                  <button hlmDropdownMenuItem variant="destructive" (triggered)="deletePrice(price)">
+                    <ng-icon name="lucideTrash2" />
+                    Remove
+                  </button>
+                </hlm-dropdown-menu>
+              </ng-template>
+            </td>
+            }
+          </tr>
+          }
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </section>
+  }
+</section>
+}

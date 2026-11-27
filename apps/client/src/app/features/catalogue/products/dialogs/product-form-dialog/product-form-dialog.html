@@ -1,0 +1,81 @@
+<form [formRoot]="productForm" class="flex flex-col gap-6">
+  <div hlmDialogHeader>
+    <h2 hlmDialogTitle>{{ editing ? 'Edit product' : 'Create product' }}</h2>
+    <p hlmDialogDescription>
+      The product itself, whoever makes it. Brands and prices are added on its page.
+    </p>
+  </div>
+
+  @if (error(); as message) {
+  <div hlmAlert variant="destructive">
+    <ng-icon name="lucideCircleAlert" />
+    <p hlmAlertDescription>{{ message }}</p>
+  </div>
+  }
+
+  <div hlmFieldGroup>
+    <div hlmField>
+      <label hlmFieldLabel for="product-name">Name</label>
+      <input
+        hlmInput
+        id="product-name"
+        autocomplete="off"
+        placeholder="e.g. 9W LED bulb"
+        [formField]="productForm.name"
+      />
+      <hlm-field-error validator="standardSchema">
+        {{ productForm.name().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="product-unit">Unit</label>
+      <input
+        hlmInput
+        id="product-unit"
+        autocomplete="off"
+        placeholder="pcs, kg, box…"
+        class="sm:max-w-40"
+        [formField]="productForm.unit"
+      />
+      <p hlmFieldDescription>What the product is counted in.</p>
+      <hlm-field-error validator="standardSchema">
+        {{ productForm.unit().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="product-description">
+        Details <span class="text-muted-foreground font-normal">(optional)</span>
+      </label>
+      <textarea
+        hlmTextarea
+        id="product-description"
+        rows="3"
+        [formField]="productForm.description"
+      ></textarea>
+      <hlm-field-error validator="standardSchema">
+        {{ productForm.description().errors() | schemaError }}
+      </hlm-field-error>
+    </div>
+
+    <app-category-picker idPrefix="product-category" [(selected)]="categoryIds" />
+  </div>
+
+  <div hlmDialogFooter>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      hlmDialogClose
+      [disabled]="productForm().submitting()"
+    >
+      Cancel
+    </button>
+    <button hlmBtn type="submit" [disabled]="productForm().submitting()">
+      @if (productForm().submitting()) {
+      <hlm-spinner aria-hidden="true" />
+      } {{ editing ? 'Save changes' : 'Create product' }}
+    </button>
+  </div>
+</form>
