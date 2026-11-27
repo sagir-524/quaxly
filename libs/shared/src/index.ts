@@ -13,4 +13,6 @@ export * from './lib/profile/profile.schemas';
 export * from './lib/warehouses/warehouses.schemas';
 export * from './lib/brands/brands.schemas';
 export * from './lib/suppliers/suppliers.schemas';
+export * from './lib/categories/categories.schemas';
+export * from './lib/products/products.schemas';
 export * from './lib/health/health.schemas';

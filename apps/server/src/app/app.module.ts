@@ -10,10 +10,14 @@ import { InvitationsModule } from '../features/invitations/invitations.module';
 import { LoggingModule } from '../core/logging';
 import { NotificationsModule } from '../features/notifications';
 import { MailModule } from '../core/mail';
+import { ProductBrandsModule } from '../features/product-brands';
+import { CategoriesModule } from '../features/categories';
+import { ProductsModule } from '../features/products';
 import { ProfileModule } from '../features/profile/profile.module';
 import { QueueModule } from '../core/queue';
 import { RedisModule } from '../core/redis';
 import { RolesModule } from '../features/roles';
+import { SupplierPricesModule } from '../features/supplier-prices';
 import { SuppliersModule } from '../features/suppliers';
 import { UsersModule } from '../features/users/users.module';
 import { WarehousesModule } from '../features/warehouses';
@@ -40,6 +44,10 @@ import { ZodSerializationExceptionFilter } from './zod-serialization-exception.f
     WarehousesModule,
     BrandsModule,
     SuppliersModule,
+    CategoriesModule,
+    ProductsModule,
+    ProductBrandsModule,
+    SupplierPricesModule,
     HealthModule,
   ],
   controllers: [AppController],

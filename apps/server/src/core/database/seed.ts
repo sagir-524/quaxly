@@ -6,7 +6,7 @@
  *   SEED_SUPERADMIN_PASSWORD. Every other user joins via invitation.
  * - Syncs the permission catalogue (the server also does this on startup) and makes
  *   sure the system roles exist with their permissions.
- * - Adds dummy warehouses, brands and suppliers (skipping names that already exist).
+ * - Adds dummy warehouses, brands, suppliers and products (skipping names that already exist).
  */
 import { type Permission, PERMISSION_KEYS, PERMISSIONS } from '@quaxly/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';

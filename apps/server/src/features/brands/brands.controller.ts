@@ -98,6 +98,7 @@ export class BrandsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Brand deleted' })
   @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'The brand is used by products' })
   delete(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.brands.delete(id);
   }

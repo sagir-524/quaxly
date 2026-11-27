@@ -93,6 +93,31 @@ export const PERMISSIONS = {
     description: 'Create, edit, deactivate and delete suppliers.',
     requires: ['suppliers.view'],
   },
+  'products.view': {
+    group: 'Products',
+    label: 'View products',
+    description: 'See product categories, products, brand items and sell prices.',
+    requires: [],
+  },
+  'products.manage': {
+    group: 'Products',
+    label: 'Manage products',
+    description:
+      'Create, edit, deactivate and delete product categories, products and brand items, and set sell prices.',
+    requires: ['products.view', 'brands.view'],
+  },
+  'supplier-prices.view': {
+    group: 'Supplier prices',
+    label: 'View supplier prices',
+    description: 'See what each supplier charges for products (cost prices).',
+    requires: ['products.view', 'suppliers.view'],
+  },
+  'supplier-prices.manage': {
+    group: 'Supplier prices',
+    label: 'Manage supplier prices',
+    description: 'Add, edit and remove supplier cost prices.',
+    requires: ['supplier-prices.view'],
+  },
 } as const satisfies Record<string, PermissionDef>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -107,6 +107,28 @@ export interface ApiErrorResponse {
   code?: string;
 }
 
+// ── Money ────────────────────────────────────────────────────────────────────
+
+/**
+ * A money amount in the app currency, as a decimal string ("120" or "120.50"):
+ * strings keep amounts exact (no float rounding). Responses always have 2 decimals.
+ */
+export const moneySchema = z
+  .string()
+  .check(
+    z.trim(),
+    z.minLength(1, { error: 'Enter an amount.', abort: true }),
+    z.regex(/^\d{1,12}(\.\d{1,2})?$/, 'Enter an amount like 120 or 120.50.'),
+  );
+export type Money = z.infer<typeof moneySchema>;
+
+/** `{ id, name }` of a related record. */
+export const namedRefSchema = named(
+  z.object({ id: z.uuid(), name: z.string() }),
+  'NamedRef',
+);
+export type NamedRef = z.infer<typeof namedRefSchema>;
+
 // ── Soft-deletable records ───────────────────────────────────────────────────
 
 /** Derived from `deactivatedAt`: deactivated records are soft-deleted (and reversible). */

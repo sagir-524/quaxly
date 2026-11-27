@@ -1,9 +1,10 @@
 /**
- * Dummy warehouses, brands and suppliers for development, inserted by `db:seed`.
+ * Dummy warehouses, brands, suppliers and a product catalogue for development,
+ * inserted by `db:seed`.
  * Idempotent: a record is skipped when one with the same name (case-insensitive)
  * already exists, so edits and deletions made in the app are left alone.
  */
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import type { Database } from './database.types';
 import * as schema from './schema';
 
@@ -161,6 +162,209 @@ const SUPPLIERS: Array<{
   },
 ];
 
+/** Category tree: top-level name → subcategory names. */
+const CATEGORIES: Record<string, string[]> = {
+  Electronics: ['Lighting', 'Computer Accessories'],
+  'Home & Kitchen': ['Cookware', 'Furniture'],
+  Grocery: ['Tea & Spices'],
+  Outdoor: [],
+};
+
+/**
+ * Generic products, each with the brands that make it (our sell price) and what
+ * suppliers charge us for each brand's item (cost price).
+ */
+const PRODUCTS: Array<{
+  name: string;
+  description?: string;
+  unit: string;
+  categories: string[];
+  items: Array<{
+    brand: string;
+    sku: string;
+    sellPrice: string;
+    suppliers: Array<[supplier: string, costPrice: string]>;
+  }>;
+}> = [
+  {
+    name: '9W LED Bulb',
+    description: 'E27 base, warm white, 806 lumens.',
+    unit: 'pcs',
+    categories: ['Lighting'],
+    items: [
+      { brand: 'Lumora', sku: 'LUM-LED9-E27', sellPrice: '180.00', suppliers: [['Padma Electronics Wholesale', '118.00'], ['Bengal Trading Co.', '124.50']] },
+      { brand: 'Bitforge', sku: 'BTF-LED9', sellPrice: '150.00', suppliers: [['Padma Electronics Wholesale', '96.00']] },
+    ],
+  },
+  {
+    name: 'Smart Wi-Fi Bulb',
+    description: 'Colour changing, app and voice controlled.',
+    unit: 'pcs',
+    categories: ['Lighting', 'Electronics'],
+    items: [
+      { brand: 'Lumora', sku: 'LUM-SMART-RGB', sellPrice: '1450.00', suppliers: [['Padma Electronics Wholesale', '980.00'], ['Ganges Logistics & Supply', '940.00']] },
+    ],
+  },
+  {
+    name: 'Wireless Mouse',
+    description: '2.4 GHz, silent click.',
+    unit: 'pcs',
+    categories: ['Computer Accessories'],
+    items: [
+      { brand: 'Bitforge', sku: 'BTF-MOUSE-W1', sellPrice: '850.00', suppliers: [['Padma Electronics Wholesale', '560.00'], ['Delta Hardware Imports', '585.00']] },
+    ],
+  },
+  {
+    name: 'USB-C Charging Cable 1m',
+    unit: 'pcs',
+    categories: ['Computer Accessories'],
+    items: [
+      { brand: 'Bitforge', sku: 'BTF-USBC-1M', sellPrice: '390.00', suppliers: [['Padma Electronics Wholesale', '210.00'], ['Bengal Trading Co.', '225.00'], ['Ganges Logistics & Supply', '198.00']] },
+    ],
+  },
+  {
+    name: 'Non-stick Frying Pan 24cm',
+    unit: 'pcs',
+    categories: ['Cookware'],
+    items: [
+      { brand: 'Kettle & Crumb', sku: 'KC-PAN-24', sellPrice: '1650.00', suppliers: [['Bengal Trading Co.', '1120.00']] },
+    ],
+  },
+  {
+    name: 'Camping Kettle 1L',
+    description: 'Lightweight aluminium kettle.',
+    unit: 'pcs',
+    categories: ['Cookware', 'Outdoor'],
+    items: [
+      { brand: 'Kettle & Crumb', sku: 'KC-KETTLE-1L', sellPrice: '1290.00', suppliers: [['Bengal Trading Co.', '860.00']] },
+      { brand: 'Northpeak Outdoor', sku: 'NPO-KETTLE-1L', sellPrice: '1490.00', suppliers: [['Delta Hardware Imports', '990.00'], ['Bengal Trading Co.', '1010.00']] },
+    ],
+  },
+  {
+    name: 'Green Tea',
+    description: 'Loose-leaf green tea.',
+    unit: 'kg',
+    categories: ['Tea & Spices'],
+    items: [
+      { brand: 'Greenleaf Organics', sku: 'GLO-GTEA-1KG', sellPrice: '1800.00', suppliers: [['Surma Tea Estates', '1150.00'], ['Sundarban Agro Supplies', '1220.00']] },
+    ],
+  },
+  {
+    name: 'Oak Bedside Table',
+    unit: 'pcs',
+    categories: ['Furniture'],
+    items: [
+      { brand: 'Oakhaven Furniture', sku: 'OAK-BEDSIDE-01', sellPrice: '8900.00', suppliers: [['Bengal Trading Co.', '6200.00']] },
+    ],
+  },
+  {
+    name: 'Two-person Tent',
+    description: 'Waterproof dome tent.',
+    unit: 'pcs',
+    categories: ['Outdoor'],
+    items: [
+      { brand: 'Northpeak Outdoor', sku: 'NPO-TENT-2P', sellPrice: '7400.00', suppliers: [['Karnaphuli Textiles', '4900.00'], ['Delta Hardware Imports', '5150.00']] },
+    ],
+  },
+];
+
+/** Adds the product catalogue. Products that already exist (by name) are skipped entirely. */
+async function seedCatalogue(db: Database) {
+  return db.transaction(async (tx) => {
+    // Categories: insert the missing ones (matching by name among siblings).
+    const categoryIds = new Map<string, string>();
+    const existing = await tx
+      .select({
+        id: schema.categories.id,
+        name: schema.categories.name,
+        parentId: schema.categories.parentId,
+      })
+      .from(schema.categories);
+    const find = (name: string, parentId: string | null) =>
+      existing.find(
+        (c) => c.parentId === parentId && c.name.toLowerCase() === name.toLowerCase(),
+      )?.id;
+    const ensure = async (name: string, parentId: string | null) => {
+      let id = find(name, parentId);
+      if (!id) {
+        [{ id }] = await tx
+          .insert(schema.categories)
+          .values({ name, parentId })
+          .returning({ id: schema.categories.id });
+      }
+      categoryIds.set(name, id);
+      return id;
+    };
+    for (const [top, children] of Object.entries(CATEGORIES)) {
+      const topId = await ensure(top, null);
+      for (const child of children) await ensure(child, topId);
+    }
+
+    const byName = async (
+      table: typeof schema.brands | typeof schema.suppliers,
+      names: string[],
+    ) => {
+      const rows = await tx
+        .select({ id: table.id, name: table.name })
+        .from(table)
+        .where(inArray(table.name, names));
+      return new Map(rows.map((r) => [r.name, r.id]));
+    };
+    const brandIds = await byName(
+      schema.brands,
+      PRODUCTS.flatMap((p) => p.items.map((i) => i.brand)),
+    );
+    const supplierIds = await byName(
+      schema.suppliers,
+      PRODUCTS.flatMap((p) => p.items.flatMap((i) => i.suppliers.map(([s]) => s))),
+    );
+
+    const taken = new Set(
+      (
+        await tx
+          .select({ name: sql<string>`lower(${schema.products.name})` })
+          .from(schema.products)
+      ).map((r) => r.name),
+    );
+    const products = PRODUCTS.filter((p) => !taken.has(p.name.toLowerCase()));
+    let items = 0;
+    for (const [i, p] of products.entries()) {
+      const [product] = await tx
+        .insert(schema.products)
+        .values({
+          name: p.name,
+          description: p.description ?? null,
+          unit: p.unit,
+          createdAt: daysAgo(40 - i * 3),
+        })
+        .returning({ id: schema.products.id });
+      await tx.insert(schema.productCategoryLinks).values(
+        p.categories.map((c) => ({
+          productId: product.id,
+          categoryId: categoryIds.get(c) as string,
+        })),
+      );
+      for (const item of p.items) {
+        const brandId = brandIds.get(item.brand);
+        if (!brandId) continue; // brand renamed or deleted in the app
+        const [row] = await tx
+          .insert(schema.productBrands)
+          .values({ productId: product.id, brandId, sku: item.sku, sellPrice: item.sellPrice })
+          .onConflictDoNothing()
+          .returning({ id: schema.productBrands.id });
+        if (!row) continue; // SKU already used
+        items++;
+        const prices = item.suppliers.flatMap(([supplier, costPrice]) => {
+          const supplierId = supplierIds.get(supplier);
+          return supplierId ? [{ productBrandId: row.id, supplierId, costPrice }] : [];
+        });
+        if (prices.length) await tx.insert(schema.supplierPrices).values(prices);
+      }
+    }
+    return { products: products.length, items };
+  });
+}
+
 async function existingNames(
   db: Database,
   table: typeof schema.warehouses | typeof schema.brands | typeof schema.suppliers,
@@ -232,7 +436,10 @@ export async function seedDemoData(db: Database): Promise<void> {
     });
   }
 
+  const catalogue = await seedCatalogue(db);
+
   console.log(
-    `Demo data: ${warehouses.length} warehouses, ${brands.length} brands, ${suppliers.length} suppliers added`,
+    `Demo data: ${warehouses.length} warehouses, ${brands.length} brands, ${suppliers.length} suppliers, ` +
+      `${catalogue.products} products (${catalogue.items} brand items) added`,
   );
 }

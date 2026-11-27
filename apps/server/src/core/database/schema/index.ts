@@ -10,3 +10,5 @@ export * from './roles';
 export * from './warehouses';
 export * from './brands';
 export * from './suppliers';
+export * from './categories';
+export * from './products';

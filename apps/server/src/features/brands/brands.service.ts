@@ -25,6 +25,7 @@ import {
 import {
   Database,
   InjectDb,
+  isForeignKeyViolation,
   isUniqueViolation,
   likePattern,
   paginate,
@@ -118,12 +119,22 @@ export class BrandsService {
     return this.getById(id);
   }
 
-  /** Permanently deletes the brand. */
+  /** Permanently deletes the brand. Refused while products use it. */
   async delete(id: string): Promise<void> {
-    const [row] = await this.db
-      .delete(brands)
-      .where(eq(brands.id, id))
-      .returning({ id: brands.id });
+    let row: { id: string } | undefined;
+    try {
+      [row] = await this.db
+        .delete(brands)
+        .where(eq(brands.id, id))
+        .returning({ id: brands.id });
+    } catch (err) {
+      if (isForeignKeyViolation(err)) {
+        throw new ConflictException(
+          'This brand is used by products; deactivate it instead',
+        );
+      }
+      throw err;
+    }
     if (!row) throw new NotFoundException('Brand not found');
     this.logger.log({ brandId: id }, 'Brand deleted');
   }
